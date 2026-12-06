@@ -1,0 +1,4 @@
+package com.careerai.user;
+import org.springframework.data.jpa.repository.JpaRepository;
+import java.util.*;
+public interface ProfileRepository extends JpaRepository<UserProfile,UUID> { Optional<UserProfile> findByUserId(UUID userId); }
