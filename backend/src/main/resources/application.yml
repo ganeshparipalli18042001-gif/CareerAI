@@ -1,8 +1,12 @@
 server:
   port: 8080
 spring:
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 6MB
   datasource:
-    url: ${DB_URL:jdbc:postgresql://localhost:5432/careerai}
+    url: ${DB_URL:jdbc:postgresql://localhost:5433/careerai}
     username: ${DB_USERNAME:postgres}
     password: ${DB_PASSWORD:postgres}
   jpa:

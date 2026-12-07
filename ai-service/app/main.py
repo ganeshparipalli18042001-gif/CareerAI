@@ -2,6 +2,8 @@ import os
 import httpx
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
+from fastapi import UploadFile, File
+from .parser import extract_text
 
 app = FastAPI(title="CareerAI Local AI Service", version="0.1.0")
 OLLAMA_URL = os.getenv("OLLAMA_URL", "http://localhost:11434")
@@ -35,3 +37,18 @@ async def rewrite(req: RewriteRequest):
         raise HTTPException(status_code=503, detail="Ollama is not running. Start Ollama locally or configure OLLAMA_URL.")
     except httpx.HTTPStatusError as exc:
         raise HTTPException(status_code=502, detail=f"Ollama returned HTTP {exc.response.status_code}")
+
+
+@app.post("/api/v1/documents/parse")
+async def parse_document(file: UploadFile = File(...)):
+    """Extract PDF/DOCX text locally; no third-party API is called."""
+    try:
+        data = await file.read(5 * 1024 * 1024 + 1)
+        text = extract_text(file.filename or "document", data)
+        return {"fileName": file.filename, "extractedText": text, "characters": len(text), "parser": "local"}
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    except Exception as exc:
+        raise HTTPException(status_code=422, detail="Could not parse document. It may be encrypted, damaged, or image-only.") from exc
+    finally:
+        await file.close()
