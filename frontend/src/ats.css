@@ -1,0 +1,55 @@
+.ats-shell{margin-top:28px;display:grid;gap:18px}
+.ats-heading{display:flex;align-items:center;justify-content:space-between;gap:16px}
+.ats-heading h2{font:800 26px Manrope,sans-serif;margin:7px 0;color:#18233b}
+.ats-heading p,.ats-muted{color:#778198;font-size:13px;line-height:1.55}
+.ats-eyebrow{font-size:10px;font-weight:800;letter-spacing:1.8px;color:#6d5ce7}
+.ats-tag,.ats-category{font-size:10px;font-weight:800;letter-spacing:.7px;color:#6556df;background:#f0edff;border-radius:999px;padding:7px 10px}
+.ats-layout{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(260px,1fr);gap:16px;align-items:start}
+.ats-card{background:#fff;border:1px solid #e7eaf1;border-radius:16px;padding:20px;min-width:0}
+.ats-card h3{font:700 16px Manrope,sans-serif;color:#1c2940;margin:0 0 14px}
+.ats-form{display:grid;gap:12px}
+.ats-form label{display:grid;gap:6px;font-size:12px;font-weight:600;color:#536174}
+.ats-form input,.ats-form select,.ats-form textarea{width:100%;border:1px solid #dfe3eb;border-radius:9px;padding:11px 12px;font:13px 'DM Sans',sans-serif;color:#172033;background:#fff}
+.ats-form textarea{resize:vertical;line-height:1.5}
+.ats-primary{background:#6556df;color:#fff;font-weight:700}
+.ats-primary:disabled{opacity:.6;cursor:not-allowed}
+.ats-form small{font-size:11px;color:#8a93a4;line-height:1.4;margin:0}
+.ats-alert{padding:10px 12px;border-radius:9px;background:#effaf3;color:#176b3a;font-size:12px}
+.ats-alert.error{background:#fff1f0;color:#b42318}
+.ats-history-row{width:100%;display:flex;align-items:center;justify-content:space-between;gap:12px;text-align:left;padding:12px 8px;background:transparent;border-bottom:1px solid #edf0f5;border-radius:8px;color:#1c2940}
+.ats-history-row.selected{background:#f2f0ff}
+.ats-history-row span{display:grid;gap:4px;min-width:0}
+.ats-history-row b{font-size:12px}
+.ats-history-row small{font-size:10px;color:#8a93a4;margin:0}
+.ats-history-row strong{color:#6556df}
+.ats-results{display:grid;gap:16px}
+.ats-score-card{display:flex;align-items:center;gap:22px}
+.ats-score{width:112px;height:112px;flex:0 0 112px;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;border:8px solid #e5e7eb}
+.ats-score strong{font:800 25px Manrope}
+.ats-score span{font-size:10px;color:#697386}
+.ats-score.good{border-color:#28a36a;color:#168653}
+.ats-score.mid{border-color:#e4a23b;color:#a66a0a}
+.ats-score.low{border-color:#d96a6a;color:#b42318}
+.ats-score-copy{min-width:0}
+.ats-score-copy h3{margin-bottom:6px}
+.ats-score-copy p,.ats-score-copy small{font-size:11px;line-height:1.5;color:#697386}
+.ats-breakdown{display:flex;flex-wrap:wrap;gap:18px;margin-top:10px;font-size:11px;color:#697386}
+.ats-breakdown b{color:#1c2940;margin-left:5px}
+.ats-columns{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.ats-count{font:700 11px 'DM Sans';color:#6556df;background:#f0edff;border-radius:20px;padding:3px 7px;margin-left:5px}
+.ats-chips{display:flex;flex-wrap:wrap;gap:7px}
+.ats-chip{font-size:11px;padding:6px 9px;border-radius:999px}
+.ats-chip.matched{background:#eaf7ef;color:#167447}
+.ats-chip.missing{background:#fff1ed;color:#b5472b}
+.ats-recommendation{display:flex;justify-content:space-between;gap:18px;padding:14px 0;border-top:1px solid #edf0f5}
+.ats-rec-main{min-width:0}
+.ats-rec-main p{font-size:12px;line-height:1.55;color:#344054;margin:9px 0}
+.ats-rec-main small{font-size:10px;color:#8a93a4;margin:0}
+.ats-category{display:inline-block;font-size:9px;padding:5px 8px}
+.ats-rec-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.ats-rec-actions button{font-size:10px;padding:7px 9px;background:#f0edff;color:#5546c9}
+.ats-rec-actions button.reject{background:#fff1f0;color:#b42318}
+.ats-rec-actions button:disabled{opacity:.5;cursor:not-allowed}
+.ats-status{font-size:9px;font-weight:800;color:#667085}
+.ats-status.accepted{color:#168653}.ats-status.rejected{color:#b42318}
+@media(max-width:850px){.ats-layout,.ats-columns{grid-template-columns:1fr}.ats-score-card{align-items:flex-start}.ats-recommendation{flex-direction:column}.ats-rec-actions{justify-content:flex-start}}

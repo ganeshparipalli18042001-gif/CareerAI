@@ -1,4 +1,5 @@
 import React,{useEffect,useState}from'react';
+import AtsAnalyzer from './AtsAnalyzer';
 const API='/api/v1';
 const blank=()=>({fullName:'',email:'',phone:'',location:'',summary:'',skills:[],experience:[],education:[],projects:[]});
 export default function App(){
@@ -31,5 +32,7 @@ export default function App(){
  <h3>Skills</h3><input value={(content.skills||[]).join(', ')} onChange={e=>setField('skills',e.target.value.split(',').map(x=>x.trim()).filter(Boolean))} placeholder="Java, Spring Boot, Microservices, PostgreSQL"/>
  {['experience','education','projects'].map((key)=><section className="repeat-section" key={key}><div className="section-title"><h3>{key[0].toUpperCase()+key.slice(1)}</h3><button className="ghost" onClick={()=>addItem(key,key==='experience'?{role:'',company:'',startDate:'',endDate:'',description:''}:key==='education'?{degree:'',institution:'',year:''}:{name:'',description:''})}>+ Add</button></div>{(content[key]||[]).map((item,i)=><div className="repeat-card" key={i}>{(key==='experience'?['role','company','startDate','endDate','description']:key==='education'?['degree','institution','year']:['name','description']).map(f=><label key={f}>{f.replace(/([A-Z])/g,' $1')}<input value={item[f]||''} onChange={e=>updateList(key,i,f,e.target.value)}/></label>)}<button className="delete-text" onClick={()=>removeItem(key,i)}>Remove</button></div>)}</section>)}
  {content.rawText&&<details><summary>Original extracted text (verify parser output)</summary><pre>{content.rawText}</pre></details>}
- <button className="primary save" disabled={busy||!title.trim()} onClick={save}>{busy?'Saving...':'Save resume'}</button></section></div>{message&&<p className="notice">{message}</p>}</section><footer>CareerAI · Local document parsing · Review parsed details before use</footer></main>
+ <button className="primary save" disabled={busy||!title.trim()} onClick={save}>{busy?'Saving...':'Save resume'}</button></section></div>
+<AtsAnalyzer />
+{message&&<p className="notice">{message}</p>}</section><footer>CareerAI · Local document parsing · Review parsed details before use</footer></main>
 }
