@@ -1,17 +1,21 @@
 import os
 import httpx
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, UploadFile, File
 from pydantic import BaseModel, Field
-from fastapi import UploadFile, File
 from .parser import extract_text
+from .ats.analyzer import analyze_resume
 
-app = FastAPI(title="CareerAI Local AI Service", version="0.1.0")
+app = FastAPI(title="CareerAI Local AI Service", version="0.2.0")
 OLLAMA_URL = os.getenv("OLLAMA_URL", "http://localhost:11434")
 OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "llama3.2")
 
 class RewriteRequest(BaseModel):
     text: str = Field(min_length=10, max_length=6000)
     instruction: str = Field(default="Rewrite professionally for a Java backend resume.", max_length=500)
+
+class AtsAnalyzeRequest(BaseModel):
+    resumeText: str = Field(min_length=30, max_length=30000)
+    jobDescription: str = Field(min_length=80, max_length=20000)
 
 @app.get("/health")
 async def health():
@@ -38,7 +42,6 @@ async def rewrite(req: RewriteRequest):
     except httpx.HTTPStatusError as exc:
         raise HTTPException(status_code=502, detail=f"Ollama returned HTTP {exc.response.status_code}")
 
-
 @app.post("/api/v1/documents/parse")
 async def parse_document(file: UploadFile = File(...)):
     """Extract PDF/DOCX text locally; no third-party API is called."""
@@ -52,3 +55,10 @@ async def parse_document(file: UploadFile = File(...)):
         raise HTTPException(status_code=422, detail="Could not parse document. It may be encrypted, damaged, or image-only.") from exc
     finally:
         await file.close()
+
+@app.post("/api/v1/ats/analyze")
+async def ats_analyze(req: AtsAnalyzeRequest):
+    try:
+        return analyze_resume(req.resumeText, req.jobDescription)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
