@@ -1,5 +1,6 @@
 import json
 import os
+import re
 import httpx
 from fastapi import FastAPI, HTTPException, UploadFile, File
 from pydantic import BaseModel, Field
@@ -137,6 +138,7 @@ def parse_suggestions(raw: str) -> list[dict]:
 
     allowed_roots = {"summary", "experience", "projects"}
     validated = []
+    seen_targets = set()
     for item in items[:30]:
         if not isinstance(item, dict):
             continue
@@ -150,10 +152,13 @@ def parse_suggestions(raw: str) -> list[dict]:
             continue
         if root == "summary" and target != "summary":
             continue
+        if target in seen_targets:
+            continue
         suggested = str(item.get("suggestedText", "")).strip()
         original = str(item.get("originalText", "")).strip()
         if not suggested or len(suggested) > 5000:
             continue
+        seen_targets.add(target)
         validated.append({
             "targetPath": target,
             "section": str(item.get("section", root))[:60],
