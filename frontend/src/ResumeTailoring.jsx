@@ -83,6 +83,7 @@ export default function ResumeTailoring({ token, resumes = [], onApplied }) {
       const result = await request(`/tailoring/sessions/${session.id}/apply`, {
         method: 'POST'
       });
+      setSession(current => current ? { ...current, status: 'APPLIED' } : current);
       setMessage('Tailored resume version created. Your original resume is preserved.');
       if (onApplied) await onApplied(result.resume);
     } catch (error) {
@@ -164,15 +165,15 @@ export default function ResumeTailoring({ token, resumes = [], onApplied }) {
               </div>
               <p className="suggestion-rationale"><b>Why:</b> {suggestion.rationale}</p>
               {suggestion.evidence && <p className="suggestion-rationale"><b>Job evidence:</b> {suggestion.evidence}</p>}
-              {suggestion.status !== 'ACCEPTED' && (
+              {session.status !== 'APPLIED' && suggestion.status !== 'ACCEPTED' && (
                 <button className="suggestion-accept" disabled={busy}
                   onClick={() => updateSuggestion(suggestion.id, 'ACCEPTED')}>Accept</button>
               )}
-              {suggestion.status !== 'REJECTED' && (
+              {session.status !== 'APPLIED' && suggestion.status !== 'REJECTED' && (
                 <button className="suggestion-reject" disabled={busy}
                   onClick={() => updateSuggestion(suggestion.id, 'REJECTED')}>Reject</button>
               )}
-              {suggestion.status === 'ACCEPTED' && (
+              {session.status !== 'APPLIED' && suggestion.status === 'ACCEPTED' && (
                 <button className="suggestion-reset" disabled={busy}
                   onClick={() => updateSuggestion(suggestion.id, 'PENDING')}>Undo acceptance</button>
               )}
