@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import './tailoring.css';
 
-const API = (import.meta.env.VITE_API_BASE_URL || '/api/v1').replace(/\\/$/, '');
+const API = (import.meta.env.VITE_API_BASE_URL || '/api/v1').replace(/\/$/, '');
 
 export default function ResumeTailoring({ token, resumes = [], onApplied }) {
   const [resumeId, setResumeId] = useState('');
