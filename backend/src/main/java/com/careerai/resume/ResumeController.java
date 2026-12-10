@@ -7,6 +7,8 @@ import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.PDPageContentStream;
 import org.apache.pdfbox.pdmodel.common.PDRectangle;
+import org.apache.pdfbox.pdmodel.font.PDFont;
+import org.apache.pdfbox.pdmodel.font.PDType0Font;
 import org.apache.pdfbox.pdmodel.font.PDType1Font;
 import org.apache.pdfbox.pdmodel.font.Standard14Fonts;
 import org.springframework.http.*;
@@ -15,14 +17,22 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/v1/resumes")
 public class ResumeController {
     private final ResumeService service;
+    private final String pdfFontPath;
 
-    public ResumeController(ResumeService service) { this.service = service; }
+    public ResumeController(ResumeService service,
+                            @org.springframework.beans.factory.annotation.Value("${app.pdf.font-path:}") String pdfFontPath) {
+        this.service = service;
+        this.pdfFontPath = pdfFontPath;
+    }
 
     @GetMapping
     public java.util.List<ResumeResponse> list(@AuthenticationPrincipal String userId) {
@@ -62,7 +72,7 @@ public class ResumeController {
     public ResponseEntity<byte[]> export(@AuthenticationPrincipal String userId, @PathVariable UUID id) {
         ResumeResponse resume = service.get(UUID.fromString(userId), id);
         try (PDDocument document = new PDDocument(); ByteArrayOutputStream output = new ByteArrayOutputStream()) {
-            ResumePdfWriter writer = new ResumePdfWriter(document);
+            ResumePdfWriter writer = new ResumePdfWriter(document, pdfFontPath);
             writer.heading(resume.content().path("fullName").asText(resume.title()), 20);
             writer.line(join(resume.content(), "email", "phone", "location"), 9);
             writer.section("Professional Summary");
@@ -126,11 +136,23 @@ public class ResumeController {
         private static final float LEFT = 48;
         private static final float BOTTOM = 48;
         private static final float WIDTH = 500;
-        private final PDType1Font regular = new PDType1Font(Standard14Fonts.FontName.HELVETICA);
-        private final PDType1Font bold = new PDType1Font(Standard14Fonts.FontName.HELVETICA_BOLD);
+        private final PDFont regular;
+        private final PDFont bold;
 
-        private ResumePdfWriter(PDDocument document) throws java.io.IOException {
+        private ResumePdfWriter(PDDocument document, String fontPath) throws java.io.IOException {
             this.document = document;
+            if (fontPath != null && !fontPath.isBlank()) {
+                try (InputStream fontStream = Files.newInputStream(Path.of(fontPath))) {
+                    // A Unicode TrueType font (for example Noto Sans Telugu) preserves
+                    // non-Latin resume content. The same face is used for bold labels.
+                    this.regular = PDType0Font.load(document, fontStream);
+                    this.bold = this.regular;
+                }
+            } else {
+                // Standard PDF fonts remain the lightweight default for English-only resumes.
+                this.regular = new PDType1Font(Standard14Fonts.FontName.HELVETICA);
+                this.bold = new PDType1Font(Standard14Fonts.FontName.HELVETICA_BOLD);
+            }
             newPage();
         }
 
@@ -196,7 +218,7 @@ public class ResumeController {
             y -= 4;
         }
 
-        private void write(String value, PDType1Font font, int size) throws java.io.IOException {
+        private void write(String value, PDFont font, int size) throws java.io.IOException {
             ensure(size + 3);
             stream.beginText();
             stream.setFont(font, size);
@@ -207,7 +229,7 @@ public class ResumeController {
         }
 
         private String safe(String value) {
-            return value == null ? "" : value.replaceAll("[^\\x20-\\x7E]", " ");
+            return value == null ? "" : value;
         }
 
         private void finish() throws java.io.IOException {
