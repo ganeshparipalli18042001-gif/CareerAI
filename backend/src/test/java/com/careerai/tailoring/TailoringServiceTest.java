@@ -56,7 +56,7 @@ class TailoringServiceTest {
     void rejectsUnsupportedSuggestionStatus() {
         UUID owner = UUID.randomUUID();
         TailoringSession session = session(owner);
-        when(sessionRepository.findByIdAndUserId(session.getId(), owner)).thenReturn(Optional.of(session));
+        when(sessionRepository.findByIdAndUserIdForUpdate(session.getId(), owner)).thenReturn(Optional.of(session));
 
         ResponseStatusException error = assertThrows(
             ResponseStatusException.class,
@@ -72,7 +72,7 @@ class TailoringServiceTest {
         UUID owner = UUID.randomUUID();
         TailoringSession session = session(owner);
         session.markApplied();
-        when(sessionRepository.findByIdAndUserId(session.getId(), owner)).thenReturn(Optional.of(session));
+        when(sessionRepository.findByIdAndUserIdForUpdate(session.getId(), owner)).thenReturn(Optional.of(session));
 
         ResponseStatusException error = assertThrows(
             ResponseStatusException.class,
@@ -87,7 +87,7 @@ class TailoringServiceTest {
     void requiresAtLeastOneAcceptedSuggestionBeforeApplying() {
         UUID owner = UUID.randomUUID();
         TailoringSession session = session(owner);
-        when(sessionRepository.findByIdAndUserId(session.getId(), owner)).thenReturn(Optional.of(session));
+        when(sessionRepository.findByIdAndUserIdForUpdate(session.getId(), owner)).thenReturn(Optional.of(session));
         when(resumeRepository.findByIdAndUserId(session.getResumeId(), owner))
             .thenReturn(Optional.of(resume(owner, "{\"summary\":\"Original summary\"}")));
         when(suggestionRepository.findAllBySessionIdOrderByCreatedAtAsc(session.getId()))
@@ -112,7 +112,7 @@ class TailoringServiceTest {
         );
         accepted.updateStatus("ACCEPTED");
 
-        when(sessionRepository.findByIdAndUserId(session.getId(), owner)).thenReturn(Optional.of(session));
+        when(sessionRepository.findByIdAndUserIdForUpdate(session.getId(), owner)).thenReturn(Optional.of(session));
         when(resumeRepository.findByIdAndUserId(session.getResumeId(), owner)).thenReturn(Optional.of(original));
         when(suggestionRepository.findAllBySessionIdOrderByCreatedAtAsc(session.getId()))
             .thenReturn(List.of(accepted));
@@ -138,7 +138,7 @@ class TailoringServiceTest {
         );
         accepted.updateStatus("ACCEPTED");
 
-        when(sessionRepository.findByIdAndUserId(session.getId(), owner)).thenReturn(Optional.of(session));
+        when(sessionRepository.findByIdAndUserIdForUpdate(session.getId(), owner)).thenReturn(Optional.of(session));
         when(resumeRepository.findByIdAndUserId(session.getResumeId(), owner)).thenReturn(Optional.of(original));
         when(suggestionRepository.findAllBySessionIdOrderByCreatedAtAsc(session.getId()))
             .thenReturn(List.of(accepted));
@@ -156,6 +156,23 @@ class TailoringServiceTest {
         verify(resumeRepository).save(savedResume.capture());
         assertEquals(original.getId(), savedResume.getValue().getParentResumeId());
         verify(sessionRepository).save(session);
+        verify(sessionRepository).findByIdAndUserIdForUpdate(session.getId(), owner);
+    }
+
+    @Test
+    void preventsASecondApplyAfterTheSessionIsAlreadyApplied() {
+        UUID owner = UUID.randomUUID();
+        TailoringSession session = session(owner);
+        session.markApplied();
+        when(sessionRepository.findByIdAndUserIdForUpdate(session.getId(), owner))
+            .thenReturn(Optional.of(session));
+
+        ResponseStatusException error = assertThrows(
+            ResponseStatusException.class, () -> service.applyAccepted(owner, session.getId())
+        );
+
+        assertEquals(HttpStatus.CONFLICT, error.getStatusCode());
+        verifyNoInteractions(resumeRepository, suggestionRepository);
     }
 
     private TailoringSession session(UUID owner) {
