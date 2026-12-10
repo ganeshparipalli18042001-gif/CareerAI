@@ -115,7 +115,7 @@ public class TailoringService {
     public SuggestionResponse updateSuggestionStatus(
         UUID userId, UUID sessionId, UUID suggestionId, String requestedStatus
     ) {
-        TailoringSession session = ownedSession(userId, sessionId);
+        TailoringSession session = ownedSessionForUpdate(userId, sessionId);
         if ("APPLIED".equals(session.getStatus())) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "This tailoring session has already been applied");
         }
@@ -131,7 +131,7 @@ public class TailoringService {
 
     @Transactional
     public ApplyResponse applyAccepted(UUID userId, UUID sessionId) {
-        TailoringSession session = ownedSession(userId, sessionId);
+        TailoringSession session = ownedSessionForUpdate(userId, sessionId);
         if ("APPLIED".equals(session.getStatus())) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "This tailoring session has already been applied");
         }
@@ -217,6 +217,11 @@ public class TailoringService {
 
     private TailoringSession ownedSession(UUID userId, UUID sessionId) {
         return sessionRepository.findByIdAndUserId(sessionId, userId)
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Tailoring session not found"));
+    }
+
+    private TailoringSession ownedSessionForUpdate(UUID userId, UUID sessionId) {
+        return sessionRepository.findByIdAndUserIdForUpdate(sessionId, userId)
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Tailoring session not found"));
     }
 
