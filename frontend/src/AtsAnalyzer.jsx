@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import './ats.css';
 
-const API = (import.meta.env.VITE_API_BASE_URL || '/api/v1').replace(/\\/$/, '');
+const API = (import.meta.env.VITE_API_BASE_URL || '/api/v1').replace(/\/$/, '');
 
 export default function AtsAnalyzer() {
   const [resumes, setResumes] = useState([]);
