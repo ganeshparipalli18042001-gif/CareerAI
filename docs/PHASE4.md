@@ -39,6 +39,16 @@ Do not put API keys in source files, frontend environment variables, screenshots
 $env:AI_SERVICE_URL = "http://localhost:8001"
 ```
 
+### Unicode PDF font
+
+The PDF exporter supports an optional Unicode TrueType font. Set `PDF_FONT_PATH` to a local TTF file such as Google's Noto Sans Telugu when resumes contain Telugu or other scripts covered by that font:
+
+```powershell
+$env:PDF_FONT_PATH = "D:\\Fonts\\NotoSansTelugu-Regular.ttf"
+```
+
+The font is embedded in the generated PDF. If no font path is configured, the exporter uses standard Helvetica and is suitable only for text supported by that font. Choose a font that covers the scripts present in your users' resumes.
+
 Flyway applies V5 automatically when the backend starts with the configured database. Do not edit previously applied migrations or delete Flyway history.
 
 ## API contract
