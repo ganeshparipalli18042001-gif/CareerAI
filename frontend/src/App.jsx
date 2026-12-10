@@ -1,7 +1,7 @@
 import React,{useEffect,useState}from'react';
 import AtsAnalyzer from './AtsAnalyzer';
 import ResumeTailoring from './ResumeTailoring';
-const API=(import.meta.env.VITE_API_BASE_URL||'/api/v1').replace(/\\/$/, '');
+const API=(import.meta.env.VITE_API_BASE_URL||'/api/v1').replace(/\/$/, '');
 const blank=()=>({fullName:'',email:'',phone:'',location:'',summary:'',skills:[],experience:[],education:[],projects:[]});
 export default function App(){
  const [mode,setMode]=useState('register'),[token,setToken]=useState(localStorage.getItem('token')||''),[name,setName]=useState(''),[email,setEmail]=useState(''),[password,setPassword]=useState(''),[message,setMessage]=useState('');
