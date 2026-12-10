@@ -120,8 +120,8 @@ async def generate_text(prompt: str) -> str:
     raise HTTPException(status_code=500, detail="Unsupported AI_PROVIDER. Use 'ollama' or 'xai'.")
 
 
-def parse_suggestions(raw: str) -> list[dict]:
-    """Parse and validate the model's JSON suggestions without accepting prose as data."""
+def parse_suggestions(raw: str, resume_text: str | None = None) -> list[dict]:
+    """Parse suggestions and validate each target against the exact source resume field."""
     value = raw.strip()
     if value.startswith("```"):
         value = value.removeprefix("```json").removeprefix("```").strip()
@@ -135,6 +135,15 @@ def parse_suggestions(raw: str) -> list[dict]:
     items = payload.get("suggestions") if isinstance(payload, dict) else None
     if not isinstance(items, list):
         raise HTTPException(status_code=502, detail="AI response must contain a suggestions array.")
+
+    resume_data = None
+    if resume_text is not None:
+        try:
+            resume_data = json.loads(resume_text)
+        except json.JSONDecodeError as exc:
+            raise HTTPException(status_code=422, detail="Resume content must be valid JSON for tailoring.") from exc
+        if not isinstance(resume_data, dict):
+            raise HTTPException(status_code=422, detail="Resume content must be a JSON object.")
 
     allowed_roots = {"summary", "experience", "projects"}
     validated = []
@@ -155,9 +164,25 @@ def parse_suggestions(raw: str) -> list[dict]:
         if target in seen_targets:
             continue
         suggested = str(item.get("suggestedText", "")).strip()
-        original = str(item.get("originalText", "")).strip()
+        # Preserve source whitespace for Java's exact source-text check.
+        original = str(item.get("originalText", ""))
         if not suggested or len(suggested) > 5000:
             continue
+
+        if resume_data is not None:
+            if root == "summary":
+                source_value = resume_data.get("summary", "")
+            else:
+                match = re.fullmatch(rf"{root}\\.(\\d+)\\.description", target)
+                index = int(match.group(1))
+                entries = resume_data.get(root)
+                if not isinstance(entries, list) or index >= len(entries) or not isinstance(entries[index], dict):
+                    continue
+                source_value = entries[index].get("description", "")
+            source_value = source_value if isinstance(source_value, str) else str(source_value or "")
+            if original != source_value:
+                continue
+
         seen_targets.add(target)
         validated.append({
             "targetPath": target,
@@ -213,7 +238,7 @@ async def tailor_resume(req: TailorResumeRequest):
     )
     raw = await generate_text(prompt)
     return {
-        "suggestions": parse_suggestions(raw),
+        "suggestions": parse_suggestions(raw, req.resumeText),
         "model": active_model(),
         "provider": AI_PROVIDER,
         "requiresUserReview": True,
