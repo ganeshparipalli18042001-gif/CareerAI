@@ -173,7 +173,7 @@ def parse_suggestions(raw: str, resume_text: str | None = None) -> list[dict]:
             if root == "summary":
                 source_value = resume_data.get("summary", "")
             else:
-                match = re.fullmatch(rf"{root}\\.(\\d+)\\.description", target)
+                match = re.fullmatch(rf"{root}\.(\d+)\.description", target)
                 index = int(match.group(1))
                 entries = resume_data.get(root)
                 if not isinstance(entries, list) or index >= len(entries) or not isinstance(entries[index], dict):
