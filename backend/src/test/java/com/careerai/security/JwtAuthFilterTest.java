@@ -27,8 +27,8 @@ class JwtAuthFilterTest {
 
     @Test
     void authenticatesRequestWhenBearerTokenResolvesToExistingUser() throws Exception {
-        UUID userId = UUID.randomUUID();
         AppUser user = new AppUser("Test User", "test@example.com", "hashed-password");
+        UUID userId = user.getId();
         when(jwt.subject("valid-token")).thenReturn(userId.toString());
         when(users.findById(userId)).thenReturn(Optional.of(user));
 
