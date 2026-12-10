@@ -6,7 +6,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.Mock;\nimport org.mockito.ArgumentCaptor;
+import org.mockito.ArgumentCaptor;
+import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.client.RestClient;
@@ -147,19 +148,15 @@ class TailoringServiceTest {
         var result = service.applyAccepted(owner, session.getId());
 
         assertEquals("Improved summary", result.resume().content().path("summary").asText());
-        assertEquals("Original summary", mapper.readTree(original.getContentJson()).path("summary").asText());
-        assertEquals(original.getId(), captureSavedResumeParentId());
+        assertNotEquals(original.getId(), result.resume().id());
+        assertEquals(originalJson, original.getContentJson());
         assertEquals("APPLIED", session.getStatus());
-        verify(resumeRepository).save(argThat(saved -> original.getId().equals(saved.getParentResumeId())));
+
+        ArgumentCaptor<Resume> savedResume = ArgumentCaptor.forClass(Resume.class);
+        verify(resumeRepository).save(savedResume.capture());
+        assertEquals(original.getId(), savedResume.getValue().getParentResumeId());
         verify(sessionRepository).save(session);
     }
-
-    private UUID captureSavedResumeParentId() {
-        // The saved tailored resume is verified through the repository interaction above.
-        return resumeRepositorySavedParentId;
-    }
-
-    private UUID resumeRepositorySavedParentId;
 
     private TailoringSession session(UUID owner) {
         return new TailoringSession(
