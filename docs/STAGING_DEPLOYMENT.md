@@ -12,29 +12,32 @@ This staging setup keeps the existing `main` branch untouched. The deployment co
 
 The AI service is publicly routable on Render, so its rewrite and tailoring endpoints require the generated `AI_SERVICE_API_KEY`. The backend receives that same secret through a Render service reference and sends it server-to-server. Do not expose this key as a `VITE_*` variable.
 
-## 1. Create Render resources
-
-1. Sign in to Render and choose **New > Blueprint**.
-2. Connect `ganeshparipalli18042001-gif/CareerAI`.
-3. Select branch `deploy/staging-render-vercel` (or the deployment pull request branch after it is merged).
-4. Render reads the root `render.yaml` and previews the PostgreSQL database, AI service, and backend service.
-5. Review the resources and apply the Blueprint.
-6. When prompted, enter a **newly rotated xAI API key** for `XAI_API_KEY`. Do not reuse any key that may have been exposed previously.
-7. Wait for the AI service and backend health checks to pass. Copy the public backend URL, for example `https://careerai-api.onrender.com`.
-
-The Blueprint currently uses free plans for an initial staging smoke test. Render free web services can spin down when idle, and its free PostgreSQL offering is temporary (currently 30 days). Review current Render pricing/limits before using this for persistent data or production.
-
-## 2. Deploy the frontend to Vercel
+## 1. Create the Vercel frontend first
 
 1. In Vercel, choose **Add New > Project** and import the same GitHub repository.
 2. Set **Root Directory** to `frontend`.
 3. Framework preset: **Vite**. Build command: `npm run build`. Output directory: `dist`.
-4. Add the environment variable `VITE_API_BASE_URL` with the deployed backend URL plus `/api/v1`, e.g. `https://careerai-api.onrender.com/api/v1`.
-5. Deploy and copy the Vercel deployment origin, e.g. `https://your-project.vercel.app`.
+4. You can deploy once with the default API path to establish the Vercel project URL; the app's API calls will not work until the backend is deployed.
+5. Copy the Vercel deployment origin, e.g. `https://your-project.vercel.app`.
 
-## 3. Allow the Vercel origin in the backend
+## 2. Create Render resources
 
-In Render, open the `careerai-api` service and set `CORS_ALLOWED_ORIGINS` to the exact Vercel origin (scheme and hostname only; no trailing slash), e.g. `https://your-project.vercel.app`. For multiple trusted origins, separate them with commas. Save and redeploy the backend.
+1. Sign in to Render and choose **New > Blueprint**.
+2. Connect `ganeshparipalli18042001-gif/CareerAI`.
+3. Select branch `deploy/staging-render-vercel`.
+4. Render reads the root `render.yaml` and previews the PostgreSQL database, AI service, and backend service.
+5. Review the resources and apply the Blueprint.
+6. When prompted, enter a **newly rotated xAI API key** for `XAI_API_KEY` and the exact Vercel origin for `CORS_ALLOWED_ORIGINS`. Do not reuse any key that may have been exposed previously.
+7. Wait for the AI service and backend health checks to pass. Copy the public backend URL, for example `https://careerai-api.onrender.com`.
+
+The Blueprint currently uses free plans for an initial staging smoke test. Render free web services spin down after 15 minutes without traffic and can take about a minute to wake. Free PostgreSQL has a 1 GB limit and expires 30 days after creation; it has no backups. These resources are for temporary testing, not persistent or production data. Review current Render limits before applying. <Cite refs="turn581714search0;turn581714search1"/>
+
+## 3. Connect the frontend to the API
+
+1. In Vercel, open the project **Settings > Environment Variables**.
+2. Add `VITE_API_BASE_URL` with the deployed Render API URL plus `/api/v1`, e.g. `https://careerai-api.onrender.com/api/v1`.
+3. Redeploy the frontend so the build includes this public API base URL.
+4. If the Vercel domain changes, update `CORS_ALLOWED_ORIGINS` on the Render API to the exact Vercel origin (scheme and hostname only; no trailing slash). For multiple trusted origins, separate them with commas. Save and redeploy the backend.
 
 ## 4. Staging smoke test
 
