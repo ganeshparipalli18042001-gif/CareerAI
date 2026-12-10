@@ -54,11 +54,11 @@ services:
           property: password
       - key: JWT_SECRET
         generateValue: true
-      - key: AI_SERVICE_HOST
+      - key: AI_SERVICE_URL
         fromService:
           name: careerai-ai
           type: web
-          property: host
+          envVarKey: RENDER_EXTERNAL_URL
       - key: AI_SERVICE_API_KEY
         fromService:
           name: careerai-ai
