@@ -1,12 +1,12 @@
 server:
-  port: 8080
+  port: ${PORT:8080}
 spring:
   servlet:
     multipart:
       max-file-size: 5MB
       max-request-size: 6MB
   datasource:
-    url: ${DB_URL:jdbc:postgresql://localhost:5433/careerai}
+    url: ${DB_URL:jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5433}/${DB_NAME:careerai}}
     username: ${DB_USERNAME:postgres}
     password: ${DB_PASSWORD:postgres}
   jpa:
@@ -25,6 +25,9 @@ app:
     secret: ${JWT_SECRET:local-development-secret-change-this-to-at-least-32-characters}
     expiration-ms: 86400000
   ai-service:
-    url: ${AI_SERVICE_URL:http://localhost:8001}
+    url: ${AI_SERVICE_URL:http://${AI_SERVICE_HOST:localhost}:10000}
+    api-key: ${AI_SERVICE_API_KEY:}
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173}
   pdf:
     font-path: ${PDF_FONT_PATH:}
