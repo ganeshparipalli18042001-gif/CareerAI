@@ -255,7 +255,11 @@ async def tailor_resume(req: TailorResumeRequest, x_internal_api_key: str | None
 
 
 @app.post("/api/v1/documents/parse")
-async def parse_document(file: UploadFile = File(...)):
+async def parse_document(
+    file: UploadFile = File(...),
+    x_internal_api_key: str | None = Header(default=None),
+):
+    verify_internal_api_key(x_internal_api_key)
     """Extract PDF/DOCX text locally; no third-party API is called."""
     try:
         data = await file.read(5 * 1024 * 1024 + 1)
@@ -278,7 +282,8 @@ async def parse_document(file: UploadFile = File(...)):
 
 
 @app.post("/api/v1/ats/analyze")
-async def ats_analyze(req: AtsAnalyzeRequest):
+async def ats_analyze(req: AtsAnalyzeRequest, x_internal_api_key: str | None = Header(default=None)):
+    verify_internal_api_key(x_internal_api_key)
     try:
         return analyze_resume(req.resumeText, req.jobDescription)
     except ValueError as exc:
