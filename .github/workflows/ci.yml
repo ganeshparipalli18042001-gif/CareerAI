@@ -2,7 +2,7 @@ name: CareerAI CI
 
 on:
   push:
-    branches: [main, develop, 'feature/**']
+    branches: [main, develop, 'feature/**', 'deploy/**']
   pull_request:
     branches: [main, develop]
 
