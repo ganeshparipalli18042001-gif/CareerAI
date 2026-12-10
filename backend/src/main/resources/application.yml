@@ -26,3 +26,5 @@ app:
     expiration-ms: 86400000
   ai-service:
     url: ${AI_SERVICE_URL:http://localhost:8001}
+  pdf:
+    font-path: ${PDF_FONT_PATH:}
