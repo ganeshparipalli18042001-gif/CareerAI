@@ -51,3 +51,32 @@ def test_parse_suggestions_rejects_invalid_json():
     with pytest.raises(HTTPException) as error:
         parse_suggestions("not json")
     assert error.value.status_code == 502
+
+
+def test_parse_suggestions_validates_target_indexes_and_exact_source_text():
+    resume = (
+        '{"summary":"  Java developer  ",'
+        '"experience":[{"description":"Built APIs"}],'
+        '"projects":[]}'
+    )
+    raw = """{
+      "suggestions": [
+        {"targetPath":"summary","originalText":"  Java developer  ","suggestedText":"Java backend developer"},
+        {"targetPath":"experience.4.description","originalText":"Missing","suggestedText":"Invalid index"},
+        {"targetPath":"experience.0.description","originalText":"Built API","suggestedText":"Stale source"}
+      ]
+    }"""
+    result = parse_suggestions(raw, resume)
+    assert len(result) == 1
+    assert result[0]["targetPath"] == "summary"
+    assert result[0]["originalText"] == "  Java developer  "
+
+
+def test_parse_suggestions_accepts_matching_experience_source():
+    resume = '{"experience":[{"description":"Built REST APIs"}]}'
+    raw = (
+        '{"suggestions":[{"targetPath":"experience.0.description",'
+        '"originalText":"Built REST APIs","suggestedText":"Built REST APIs for banking services"}]}'
+    )
+    result = parse_suggestions(raw, resume)
+    assert len(result) == 1
