@@ -259,8 +259,8 @@ async def parse_document(
     file: UploadFile = File(...),
     x_internal_api_key: str | None = Header(default=None),
 ):
-    verify_internal_api_key(x_internal_api_key)
     """Extract PDF/DOCX text locally; no third-party API is called."""
+    verify_internal_api_key(x_internal_api_key)
     try:
         data = await file.read(5 * 1024 * 1024 + 1)
         text = extract_text(file.filename or "document", data)
