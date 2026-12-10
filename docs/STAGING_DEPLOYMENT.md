@@ -30,7 +30,7 @@ The AI service is publicly routable on Render, so its rewrite and tailoring endp
 6. When prompted, enter a **newly rotated xAI API key** for `XAI_API_KEY` and the exact Vercel origin for `CORS_ALLOWED_ORIGINS`. Do not reuse any key that may have been exposed previously.
 7. Wait for the AI service and backend health checks to pass. Copy the public backend URL, for example `https://careerai-api.onrender.com`.
 
-The Blueprint currently uses free plans for an initial staging smoke test. Render free web services spin down after 15 minutes without traffic and can take about a minute to wake. Free PostgreSQL has a 1 GB limit and expires 30 days after creation; it has no backups. These resources are for temporary testing, not persistent or production data. Review current Render limits before applying. <Cite refs="turn581714search0;turn581714search1"/>
+The Blueprint currently uses free plans for an initial staging smoke test. Render free web services spin down after 15 minutes without traffic and can take about a minute to wake. Free PostgreSQL has a 1 GB limit and expires 30 days after creation; it has no backups. These resources are for temporary testing, not persistent or production data. Review current Render limits before applying.
 
 ## 3. Connect the frontend to the API
 
