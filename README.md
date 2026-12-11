@@ -37,9 +37,9 @@ cd ai-service
 python -m venv .venv
 source .venv/bin/activate   # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
-uvicorn app.main:app --reload --port 8000
+uvicorn app.main:app --reload --host 127.0.0.1 --port 8001
 ```
-AI health: http://localhost:8000/health
+AI health: http://localhost:8001/health
 Optional local model: install Ollama and pull a model, then set `OLLAMA_URL=http://localhost:11434`, `OLLAMA_MODEL=llama3.2`.
 
 ## 4. Run frontend
