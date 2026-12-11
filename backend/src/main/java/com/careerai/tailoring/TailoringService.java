@@ -38,13 +38,18 @@ public class TailoringService {
         TailoringSuggestionRepository suggestionRepository,
         ObjectMapper mapper,
         RestClient.Builder restClientBuilder,
-        @Value("${app.ai-service.url:http://localhost:8001}") String aiServiceUrl
+        @Value("${app.ai-service.url:http://localhost:8001}") String aiServiceUrl,
+        @Value("${app.ai-service.api-key:}") String aiServiceApiKey
     ) {
         this.resumeRepository = resumeRepository;
         this.sessionRepository = sessionRepository;
         this.suggestionRepository = suggestionRepository;
         this.mapper = mapper;
-        this.aiClient = restClientBuilder.baseUrl(aiServiceUrl).build();
+        RestClient.Builder clientBuilder = restClientBuilder.baseUrl(aiServiceUrl);
+        if (aiServiceApiKey != null && !aiServiceApiKey.isBlank()) {
+            clientBuilder.defaultHeader("X-Internal-Api-Key", aiServiceApiKey);
+        }
+        this.aiClient = clientBuilder.build();
     }
 
     @Transactional

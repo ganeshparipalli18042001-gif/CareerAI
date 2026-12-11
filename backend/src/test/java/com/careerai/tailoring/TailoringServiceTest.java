@@ -34,7 +34,7 @@ class TailoringServiceTest {
     void setUp() {
         service = new TailoringService(
             resumeRepository, sessionRepository, suggestionRepository,
-            mapper, RestClient.builder(), "http://localhost:8001"
+            mapper, RestClient.builder(), "http://localhost:8001", ""
         );
     }
 

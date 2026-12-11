@@ -80,3 +80,19 @@ def test_parse_suggestions_accepts_matching_experience_source():
     )
     result = parse_suggestions(raw, resume)
     assert len(result) == 1
+
+
+def test_internal_ai_endpoint_rejects_missing_key_when_configured(monkeypatch):
+    import app.main as main
+
+    monkeypatch.setattr(main, "AI_SERVICE_API_KEY", "staging-secret")
+    with pytest.raises(HTTPException) as error:
+        main.verify_internal_api_key(None)
+    assert error.value.status_code == 401
+
+
+def test_internal_ai_endpoint_accepts_matching_key(monkeypatch):
+    import app.main as main
+
+    monkeypatch.setattr(main, "AI_SERVICE_API_KEY", "staging-secret")
+    main.verify_internal_api_key("staging-secret")

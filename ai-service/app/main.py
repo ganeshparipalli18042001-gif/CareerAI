@@ -1,8 +1,9 @@
 import json
 import os
 import re
+import secrets
 import httpx
-from fastapi import FastAPI, HTTPException, UploadFile, File
+from fastapi import FastAPI, HTTPException, UploadFile, File, Header
 from pydantic import BaseModel, Field
 from .parser import extract_text
 from .ats.analyzer import analyze_resume
@@ -15,6 +16,12 @@ OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "llama3.2")
 XAI_BASE_URL = os.getenv("XAI_BASE_URL", "https://api.x.ai/v1").rstrip("/")
 XAI_API_KEY = os.getenv("XAI_API_KEY")
 XAI_MODEL = os.getenv("XAI_MODEL", "grok-4.7")
+AI_SERVICE_API_KEY = os.getenv("AI_SERVICE_API_KEY", "")
+
+
+def verify_internal_api_key(provided_key: str | None) -> None:
+    if AI_SERVICE_API_KEY and (not provided_key or not secrets.compare_digest(provided_key, AI_SERVICE_API_KEY)):
+        raise HTTPException(status_code=401, detail="Invalid internal service credential.")
 
 
 class RewriteRequest(BaseModel):
@@ -207,7 +214,8 @@ async def health():
 
 
 @app.post("/api/v1/ai/rewrite")
-async def rewrite(req: RewriteRequest):
+async def rewrite(req: RewriteRequest, x_internal_api_key: str | None = Header(default=None)):
+    verify_internal_api_key(x_internal_api_key)
     prompt = (
         "You are a careful resume-writing assistant. Do not invent employers, dates, "
         "metrics, skills, degrees, or achievements. Preserve factual meaning. "
@@ -221,7 +229,8 @@ async def rewrite(req: RewriteRequest):
 
 
 @app.post("/api/v1/ai/tailor-resume", response_model=TailorResumeResponse)
-async def tailor_resume(req: TailorResumeRequest):
+async def tailor_resume(req: TailorResumeRequest, x_internal_api_key: str | None = Header(default=None)):
+    verify_internal_api_key(x_internal_api_key)
     prompt = (
         "You are an evidence-based resume tailoring assistant. Compare the supplied "
         "resume with the job description. Return ONLY valid JSON, with this exact shape: "
@@ -246,8 +255,12 @@ async def tailor_resume(req: TailorResumeRequest):
 
 
 @app.post("/api/v1/documents/parse")
-async def parse_document(file: UploadFile = File(...)):
+async def parse_document(
+    file: UploadFile = File(...),
+    x_internal_api_key: str | None = Header(default=None),
+):
     """Extract PDF/DOCX text locally; no third-party API is called."""
+    verify_internal_api_key(x_internal_api_key)
     try:
         data = await file.read(5 * 1024 * 1024 + 1)
         text = extract_text(file.filename or "document", data)
@@ -269,7 +282,8 @@ async def parse_document(file: UploadFile = File(...)):
 
 
 @app.post("/api/v1/ats/analyze")
-async def ats_analyze(req: AtsAnalyzeRequest):
+async def ats_analyze(req: AtsAnalyzeRequest, x_internal_api_key: str | None = Header(default=None)):
+    verify_internal_api_key(x_internal_api_key)
     try:
         return analyze_resume(req.resumeText, req.jobDescription)
     except ValueError as exc:

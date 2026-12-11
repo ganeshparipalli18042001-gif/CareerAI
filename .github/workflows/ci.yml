@@ -2,7 +2,7 @@ name: CareerAI CI
 
 on:
   push:
-    branches: [main, develop, 'feature/**']
+    branches: [main, develop, 'feature/**', 'deploy/**']
   pull_request:
     branches: [main, develop]
 
@@ -86,3 +86,13 @@ jobs:
       - name: Run parser tests
         working-directory: ai-service
         run: python -m pytest -q
+
+  container-images:
+    name: Docker image build validation
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build Spring Boot image
+        run: docker build --tag careerai-api:ci --file backend/Dockerfile backend
+      - name: Build FastAPI image
+        run: docker build --tag careerai-ai:ci --file ai-service/Dockerfile ai-service
