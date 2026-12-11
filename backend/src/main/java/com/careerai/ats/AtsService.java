@@ -29,7 +29,6 @@ public class AtsService {
         AtsAnalysisRepository analysisRepository,
         AtsRecommendationRepository recommendationRepository,
         ObjectMapper mapper,
-        RestClient.Builder restClientBuilder,
         @Value("${app.ai-service.url:http://localhost:8001}") String aiServiceUrl
     ) {
         this.resumeRepository = resumeRepository;
@@ -37,7 +36,7 @@ public class AtsService {
         this.analysisRepository = analysisRepository;
         this.recommendationRepository = recommendationRepository;
         this.mapper = mapper;
-        this.aiClient = restClientBuilder.baseUrl(aiServiceUrl).build();
+        this.aiClient = RestClient.builder().baseUrl(aiServiceUrl).build();
     }
 
     @Transactional
