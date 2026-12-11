@@ -1,146 +1,111 @@
-# CareerAI Phase 3 — ATS Analyzer
+# Phase 3 — ATS Resume Analyzer
 
-This is an additive Phase 3 package for the existing CareerAI project. It adds:
-- Job description submission and persistence
-- Deterministic resume/JD skill and keyword matching
-- Explainable ATS-style match score (heuristic, not a promise of an employer ATS score)
-- Matched and missing skills/keywords
-- Evidence-aware recommendations
-- Analysis history
-- Accept/reject status for recommendations
-- React ATS Analyzer screen
+## Current implementation
 
-## Architecture
+Phase 3 is integrated in the repository. No ZIP extraction, manual source copying, or extra React import is required.
 
-React -> Spring Boot (JWT authentication, ownership checks, persistence) -> FastAPI ATS engine -> PostgreSQL.
+**Flow:** React ATS Analyzer → authenticated Spring Boot API → FastAPI analysis engine → PostgreSQL persistence.
 
-The browser must call Spring Boot only. Do not expose FastAPI directly to the browser or add a public route to port 8001.
+The browser communicates only with Spring Boot. FastAPI's ATS route is an internal service endpoint and should not be exposed directly to the browser.
 
-## Important compatibility notes
+## Features
 
-- The package targets the existing package root `com.careerai`.
-- It expects the existing `Resume` entity and `ResumeRepository` under `com.careerai.resume`.
-- It expects the existing JWT filter to authenticate `/api/v1/**` routes.
-- It adds Flyway migration V4. Your local project already has V1, V2 and V3, so do not replace them.
-- The existing resume upload stores extracted text under `content.rawText`. The analyzer uses it when present and otherwise builds analysis text from the resume JSON fields.
-- No existing Phase 1/2 files are overwritten by this package. `AtsAnalyzer.jsx` and `ats.css` are new files. `main.py` is supplied as a merged replacement retaining the existing `/health`, `/api/v1/ai/rewrite`, and `/api/v1/documents/parse` endpoints.
+- Select a saved resume and compare it with a job description.
+- Detect recognized technical skills and job-description keywords.
+- Show matched/missing skills, matched/missing keywords, and a transparent match score.
+- Generate evidence-linked improvement recommendations.
+- Persist analysis history and recommendation decisions.
+- Enforce JWT authentication and per-user resume/analysis ownership in Spring Boot.
 
-## Installation order
+## Scoring limitations
 
-1. Back up the current project or commit your current work locally.
-2. Extract this ZIP.
-3. Copy the contents of `CareerAI_Phase3/` into your project root `D:\Softwares\CareerAi\CareerAI`, preserving folders.
-4. Replace `ai-service\app\main.py` with the supplied `ai-service\app\main.py`.
-5. Copy the new ATS Python package and tests.
-6. Copy the Java source files into the matching `backend\src\main\java\com\careerai\...` folders.
-7. Copy `V4__ats_analysis.sql` into `backend\src\main\resources\db\migration\`.
-8. Add the AI service URL property shown below to `application.yml`.
-9. Integrate the React component using the small instructions below.
-10. Start FastAPI, then Spring Boot, then Vite. Follow the smoke-test steps.
+The score is a deterministic heuristic, not a proprietary employer ATS score or a hiring prediction. When recognized skills are present in the job description, scoring weights skill coverage at 70% and selected keyword coverage at 30%. If no recognized skills are detected, keyword coverage is used. The analyzer must not invent skills or qualifications; recommendations are prompts for the user to verify, not automatic resume edits.
 
-### application.yml addition
+## Local configuration
 
-Add under the existing `app:` section (keep your existing `jwt` settings):
+The committed Spring Boot configuration uses these defaults:
 
-```yaml
-  ai-service:
-    url: ${AI_SERVICE_URL:http://localhost:8001}
-```
+- Backend: `http://localhost:8080`
+- FastAPI: `http://localhost:8001`
+- PostgreSQL: `jdbc:postgresql://localhost:5433/careerai`
+- Database username/password defaults: `postgres` / `postgres`
 
-Indentation matters. It should be a sibling of `jwt`, not nested inside `jwt`.
+Override database settings with `DB_URL`, `DB_USERNAME`, and `DB_PASSWORD`. Override the AI service URL with `AI_SERVICE_URL`. Use your actual local PostgreSQL port; do not assume 5432.
 
-### React integration
+Flyway migration `V4__ats_analysis.sql` creates the job description, analysis, and recommendation tables. Let Flyway apply it on backend startup. Do not edit an already-applied migration; create a new forward migration for future schema changes.
 
-In `frontend/src/App.jsx`:
+## Start the services
 
-1. Add this import with the other imports:
+Run these in separate PowerShell terminals from `D:\\Softwares\\CareerAi\\CareerAI`.
 
-```jsx
-import AtsAnalyzer from './AtsAnalyzer';
-```
-
-2. In the authenticated dashboard JSX, locate the end of the resume builder grid:
-
-```jsx
-</div>{message&&<p className="notice">{message}</p>}
-```
-
-Change it to:
-
-```jsx
-</div><AtsAnalyzer />{message&&<p className="notice">{message}</p>}
-```
-
-If your App.jsx markup has changed, place `<AtsAnalyzer />` after the resume builder section and before the dashboard's closing section. Do not place it in the login/register branch.
-
-## Run
-
-### Terminal 1 — Python AI service
+### 1. FastAPI
 
 ```powershell
-cd D:\Softwares\CareerAi\CareerAI\ai-service
-.\.venv\Scripts\Activate.ps1
+cd ai-service
+.\\.venv\\Scripts\\Activate.ps1
 python -m pip install -r requirements.txt
-python -m pytest tests -v
+python -m pytest -q
 python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8001
 ```
 
-The ATS analyzer does not require Ollama. The existing rewrite endpoint still uses Ollama.
+Health check: `http://127.0.0.1:8001/health`
 
-### Terminal 2 — Spring Boot
+ATS analysis does not require Ollama. The existing rewrite endpoint still uses Ollama.
+
+### 2. Spring Boot
 
 ```powershell
-cd D:\Softwares\CareerAi\CareerAI\backend
-mvn clean test
+cd backend
+mvn --batch-mode verify
 mvn spring-boot:run
 ```
 
-Flyway should apply V4 automatically. Do not manually execute the SQL if Flyway is enabled.
+Health check: `http://localhost:8080/actuator/health`
 
-### Terminal 3 — React
+### 3. React
 
 ```powershell
-cd D:\Softwares\CareerAi\CareerAI\frontend
+cd frontend
+npm install
 npm run dev
 ```
 
-Open the Vite URL shown in the terminal and sign in.
+Open the Vite URL printed in the terminal and sign in.
 
-## Smoke test
+## End-to-end acceptance checklist
 
-1. Upload or create a resume and save it.
-2. Scroll to **ATS Analyzer**.
-3. Select the saved resume.
-4. Enter a job title and paste a complete job description.
-5. Click **Analyze resume**.
-6. Verify the score, matched skills, missing skills, matched keywords, missing keywords and recommendations.
-7. Accept or reject one recommendation.
-8. Refresh the page and verify the recommendation status and analysis history persist.
+1. Register or sign in.
+2. Create a resume or upload a text-based PDF/DOCX and save it.
+3. Confirm the saved resume appears in ATS Analyzer.
+4. Enter a job title and a job description of at least 80 characters.
+5. Run analysis and verify the score, breakdown, skill/keyword matches, and recommendations.
+6. Accept or reject a recommendation.
+7. Refresh the page, reopen the analysis, and confirm history and recommendation status persist.
+8. Confirm one account cannot access another account's resume or analysis.
 
-## API endpoints
+Scanned/image-only PDFs need OCR, which is outside Phase 3. Uploaded text is extracted locally; review the parsed content before relying on it.
 
-All endpoints below require the existing Bearer JWT.
+## Spring Boot API
+
+All routes below require a Bearer JWT:
 
 - `POST /api/v1/ats/analyze`
 - `GET /api/v1/ats/analyses`
 - `GET /api/v1/ats/analyses/{analysisId}`
 - `PATCH /api/v1/ats/analyses/{analysisId}/recommendations/{recommendationId}`
 
-The FastAPI internal endpoint is `POST /api/v1/ats/analyze`; it is intended for Spring Boot-to-FastAPI communication.
+The FastAPI internal endpoint is `POST /api/v1/ats/analyze`; Spring Boot calls it at the configured AI service URL.
 
-## Scoring interpretation
+## CI verification
 
-The Python service uses a transparent deterministic heuristic:
-- 70% skill coverage against skills detected in the job description
-- 30% keyword coverage against selected meaningful job-description terms
-
-If no recognized technical skills are found in the job description, the score uses keyword coverage only. This is a comparison aid, not a real employer ATS score or a guarantee of selection. Missing skills are not added to the resume. A recommendation must be accepted only when it accurately reflects the candidate's real experience.
+GitHub Actions verifies the Java/Maven backend, builds the React frontend, and runs the Python test suite. CI success verifies those automated checks, but it does not replace the browser-to-database acceptance checklist above.
 
 ## Troubleshooting
 
-- FastAPI `503`: ensure port 8001 is running.
-- Spring Boot `503 AI service unavailable`: verify `app.ai-service.url` and FastAPI health at `http://localhost:8001/health`.
-- Flyway migration error: stop Spring Boot, inspect the error, and do not edit an already-applied migration. Fix forward with a new migration.
-- Resume not listed: save it in the existing Resume Builder first.
-- No extracted resume text: open the resume in the editor and ensure it contains text; scanned image-only PDFs need OCR, which is not part of this phase.
-- Frontend 401: sign in again; do not paste JWT tokens into chat or source files.
+- FastAPI health check fails: confirm the service is running on port 8001.
+- Spring Boot reports AI service unavailable: check `AI_SERVICE_URL` or `app.ai-service.url`.
+- Database connection fails: verify PostgreSQL is running and `DB_URL` uses the actual port/database.
+- Flyway fails: inspect the first migration error; do not rerun or modify an applied migration manually.
+- Resume is missing from ATS Analyzer: save it in Resume Builder first.
+- No text was extracted: confirm the PDF is text-based; OCR for scanned PDFs is not included.
+- Frontend returns 401: sign in again. Never share JWT tokens or commit secrets.
