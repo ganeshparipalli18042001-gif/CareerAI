@@ -44,20 +44,30 @@ export default function App() {
   async function upload() {
     if (!file) return;
     setBusy(true);
+    setMessage('Uploading and parsing your resume...');
     try {
       const form = new FormData();
       form.append('file', file);
       const response = await fetch(`${API}/resumes/upload`, {
         method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: form,
       });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.message || data.detail || 'Upload failed');
-      setTitle(data.fileName.replace(/\.(pdf|docx)$/i, ''));
+      const responseText = await response.text();
+      let data = {};
+      try { data = responseText ? JSON.parse(responseText) : {}; }
+      catch { data = { message: responseText.replace(/<[^>]*>/g, ' ').trim() }; }
+      if (!response.ok) {
+        throw new Error(data.message || data.detail || data.error || `Resume parsing failed (HTTP ${response.status})`);
+      }
+      if (!data.extractedText) throw new Error('The file was uploaded, but no readable text was extracted.');
+      setTitle((data.fileName || file.name).replace(/\.(pdf|docx)$/i, ''));
       setContent({ ...blank(), rawText: data.extractedText });
-      setMessage('Document parsed. Extracted text is held only in this browser session.');
+      setMessage('Resume parsed successfully. Review the extracted text below; it is held only in this browser session.');
       setFile(null);
-    } catch (error) { setMessage(error.message); }
-    finally { setBusy(false); }
+    } catch (error) {
+      setMessage(error.message || 'Resume upload failed. Please try again.');
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function exportPdf() {
