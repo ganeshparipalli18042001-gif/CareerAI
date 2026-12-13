@@ -1,58 +1,63 @@
-# Phase 3 — ATS Resume Analyzer
+# Phase 3 — Privacy-First ATS Resume Analyzer
 
-## Current implementation
+## Current architecture
 
-Phase 3 is integrated in the repository. No ZIP extraction, manual source copying, or extra React import is required.
+React Resume Editor → authenticated Spring Boot API → FastAPI analysis engine.
 
-**Flow:** React ATS Analyzer → authenticated Spring Boot API → FastAPI analysis engine → PostgreSQL persistence.
+Resume content is not saved in PostgreSQL. The browser holds the editable resume during the active session. Upload parsing returns extracted text to the browser, ATS analysis returns a one-time result, and PDF export returns a downloadable file. The account database remains limited to authentication/account data.
 
-The browser communicates only with Spring Boot. FastAPI's ATS route is an internal service endpoint and should not be exposed directly to the browser.
+## Privacy behavior
+
+- No create/list/update/delete resume API exists.
+- Uploaded PDF/DOCX content is parsed in memory and is not written to disk or database by the application.
+- Resume text is sent to the AI service only for the requested analysis.
+- Job descriptions, ATS results, and recommendation decisions are not persisted.
+- PDF export accepts the edited content in the request and returns the generated PDF.
+- Signing out clears the in-browser editor state.
+- Flyway migration `V5__remove_persisted_resume_and_ats_data.sql` drops the legacy resume, job description, analysis, and recommendation tables, including their existing rows.
+
+This is application-level non-persistence. Hosting providers, reverse proxies, observability tools, or infrastructure logs must also be configured not to capture request bodies or uploaded files.
 
 ## Features
 
-- Select a saved resume and compare it with a job description.
-- Detect recognized technical skills and job-description keywords.
-- Show matched/missing skills, matched/missing keywords, and a transparent match score.
-- Generate evidence-linked improvement recommendations.
-- Persist analysis history and recommendation decisions.
-- Enforce JWT authentication and per-user resume/analysis ownership in Spring Boot.
+- Create and edit resume content in the browser.
+- Import text-based PDF and DOCX files (5 MB maximum).
+- Export the current resume directly to PDF without saving it.
+- Compare current resume text with a job description.
+- Show a heuristic match score, matched/missing skills and keywords, and recommendations.
+- Keep analysis results in the current page session only.
+
+Scanned/image-only PDFs need OCR, which is not included. Review extracted text before relying on it.
 
 ## Scoring limitations
 
-The score is a deterministic heuristic, not a proprietary employer ATS score or a hiring prediction. When recognized skills are present in the job description, scoring weights skill coverage at 70% and selected keyword coverage at 30%. If no recognized skills are detected, keyword coverage is used. The analyzer must not invent skills or qualifications; recommendations are prompts for the user to verify, not automatic resume edits.
+The score is a deterministic heuristic, not a proprietary employer ATS score or a hiring prediction. The analyzer must not invent skills or qualifications. Recommendations are prompts for the user to verify, not automatic resume edits.
 
 ## Local configuration
-
-The committed Spring Boot configuration uses these defaults:
 
 - Backend: `http://localhost:8080`
 - FastAPI: `http://localhost:8001`
 - PostgreSQL: `jdbc:postgresql://localhost:5433/careerai`
-- Database username/password defaults: `postgres` / `postgres`
+- Override database settings with `DB_URL`, `DB_USERNAME`, and `DB_PASSWORD`.
+- Override the AI service URL with `AI_SERVICE_URL`.
 
-Override database settings with `DB_URL`, `DB_USERNAME`, and `DB_PASSWORD`. Override the AI service URL with `AI_SERVICE_URL`. Use your actual local PostgreSQL port; do not assume 5432.
+## Start services
 
-Flyway migration `V4__ats_analysis.sql` creates the job description, analysis, and recommendation tables. Let Flyway apply it on backend startup. Do not edit an already-applied migration; create a new forward migration for future schema changes.
+Run services in separate PowerShell terminals from the repository root.
 
-## Start the services
-
-Run these in separate PowerShell terminals from `D:\\Softwares\\CareerAi\\CareerAI`.
-
-### 1. FastAPI
+### FastAPI
 
 ```powershell
 cd ai-service
-.\\.venv\\Scripts\\Activate.ps1
+.\.venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
 python -m pytest -q
 python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8001
 ```
 
-Health check: `http://127.0.0.1:8001/health`
+Health check: `http://127.0.0.1:8001/health`.
 
-ATS analysis does not require Ollama. The existing rewrite endpoint still uses Ollama.
-
-### 2. Spring Boot
+### Spring Boot
 
 ```powershell
 cd backend
@@ -60,9 +65,9 @@ mvn --batch-mode verify
 mvn spring-boot:run
 ```
 
-Health check: `http://localhost:8080/actuator/health`
+Health check: `http://localhost:8080/actuator/health`.
 
-### 3. React
+### React
 
 ```powershell
 cd frontend
@@ -72,40 +77,23 @@ npm run dev
 
 Open the Vite URL printed in the terminal and sign in.
 
-## End-to-end acceptance checklist
+## API contracts
 
-1. Register or sign in.
-2. Create a resume or upload a text-based PDF/DOCX and save it.
-3. Confirm the saved resume appears in ATS Analyzer.
-4. Enter a job title and a job description of at least 80 characters.
-5. Run analysis and verify the score, breakdown, skill/keyword matches, and recommendations.
-6. Accept or reject a recommendation.
-7. Refresh the page, reopen the analysis, and confirm history and recommendation status persist.
-8. Confirm one account cannot access another account's resume or analysis.
+All endpoints require a Bearer JWT.
 
-Scanned/image-only PDFs need OCR, which is outside Phase 3. Uploaded text is extracted locally; review the parsed content before relying on it.
+- `POST /api/v1/resumes/upload` — multipart field `file`; returns `fileName` and `extractedText` only.
+- `POST /api/v1/resumes/export` — JSON body `{ "content": { ... } }`; returns a PDF attachment.
+- `POST /api/v1/ats/analyze` — JSON body includes `resumeText`, `jobTitle`, optional `companyName`, and `jobDescription`; returns a one-time analysis result.
 
-## Spring Boot API
-
-All routes below require a Bearer JWT:
-
-- `POST /api/v1/ats/analyze`
-- `GET /api/v1/ats/analyses`
-- `GET /api/v1/ats/analyses/{analysisId}`
-- `PATCH /api/v1/ats/analyses/{analysisId}/recommendations/{recommendationId}`
-
-The FastAPI internal endpoint is `POST /api/v1/ats/analyze`; Spring Boot calls it at the configured AI service URL.
+The FastAPI internal endpoint remains `POST /api/v1/ats/analyze`. Spring Boot calls it using the configured AI service URL; the browser does not call FastAPI directly.
 
 ## CI verification
 
-GitHub Actions verifies the Java/Maven backend, builds the React frontend, and runs the Python test suite. CI success verifies those automated checks, but it does not replace the browser-to-database acceptance checklist above.
+GitHub Actions builds and tests the Java/Maven backend, builds the React frontend, and runs the Python test suite. CI success verifies automated checks; also verify upload, analysis, PDF download, and sign-out in a deployed browser environment.
 
 ## Troubleshooting
 
-- FastAPI health check fails: confirm the service is running on port 8001.
-- Spring Boot reports AI service unavailable: check `AI_SERVICE_URL` or `app.ai-service.url`.
-- Database connection fails: verify PostgreSQL is running and `DB_URL` uses the actual port/database.
-- Flyway fails: inspect the first migration error; do not rerun or modify an applied migration manually.
-- Resume is missing from ATS Analyzer: save it in Resume Builder first.
-- No text was extracted: confirm the PDF is text-based; OCR for scanned PDFs is not included.
+- FastAPI unavailable: confirm the service is running on port 8001 and check `AI_SERVICE_URL`.
+- Database connection fails: verify PostgreSQL and `DB_URL`; PostgreSQL is used for account data, not resume content.
 - Frontend returns 401: sign in again. Never share JWT tokens or commit secrets.
+- No text extracted: confirm the PDF is text-based; OCR for scanned PDFs is not included.

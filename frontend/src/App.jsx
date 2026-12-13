@@ -1,38 +1,165 @@
-import React,{useEffect,useState}from'react';
+import React, { useMemo, useState } from 'react';
 import AtsAnalyzer from './AtsAnalyzer';
-const API='/api/v1';
-const blank=()=>({fullName:'',email:'',phone:'',location:'',summary:'',skills:[],experience:[],education:[],projects:[]});
-export default function App(){
- const [mode,setMode]=useState('register'),[token,setToken]=useState(localStorage.getItem('token')||''),[name,setName]=useState(''),[email,setEmail]=useState(''),[password,setPassword]=useState(''),[message,setMessage]=useState('');
- const [resumes,setResumes]=useState([]),[current,setCurrent]=useState(null),[title,setTitle]=useState('My Resume'),[content,setContent]=useState(blank()),[file,setFile]=useState(null),[busy,setBusy]=useState(false);
- const headers=()=>({Authorization:`Bearer ${token}`,'Content-Type':'application/json'});
- async function request(path,options={}){const r=await fetch(`${API}${path}`,{...options,headers:{...headers(),...(options.headers||{})}});if(!r.ok){let msg=`Request failed (${r.status})`;try{const d=await r.json();msg=d.message||d.error||d.detail||msg}catch{}throw Error(msg)}if(r.status===204)return null;return r;}
- async function submit(e){e.preventDefault();setMessage('Signing in...');try{const r=await fetch(`${API}/auth/${mode}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(mode==='register'?{fullName:name,email,password}:{email,password})});const d=await r.json();if(!r.ok)throw Error(d.message||d.error||'Authentication failed');localStorage.setItem('token',d.token);setToken(d.token);setMessage('Welcome to CareerAI')}catch(x){setMessage(x.message)}}
- async function loadResumes(){try{const r=await request('/resumes');setResumes(await r.json())}catch(e){setMessage(e.message)}}
- useEffect(()=>{if(token)loadResumes()},[token]);
- function setField(key,value){setContent(c=>({...c,[key]:value}))}
- function newResume(){setCurrent(null);setTitle('My Resume');setContent(blank());}
- async function save(){setBusy(true);try{const path=current?`/resumes/${current}`:'/resumes';const r=await request(path,{method:current?'PUT':'POST',body:JSON.stringify({title,content})});const d=await r.json();setCurrent(d.id);setContent(d.content);setTitle(d.title);await loadResumes();setMessage('Resume saved successfully')}catch(e){setMessage(e.message)}finally{setBusy(false)}}
- async function openResume(id){try{const r=await request(`/resumes/${id}`);const d=await r.json();setCurrent(d.id);setTitle(d.title);setContent(d.content||blank())}catch(e){setMessage(e.message)}}
- async function upload(){if(!file)return;setBusy(true);try{const form=new FormData();form.append('file',file);const r=await fetch(`${API}/resumes/upload`,{method:'POST',headers:{Authorization:`Bearer ${token}`},body:form});const d=await r.json();if(!r.ok)throw Error(d.message||d.detail||'Upload failed');setCurrent(d.resume.id);setTitle(d.resume.title);setContent({...blank(),...d.resume.content});await loadResumes();setMessage('Resume parsed locally. Review every extracted field before saving.');setFile(null)}catch(e){setMessage(e.message)}finally{setBusy(false)}}
- async function remove(id){if(!confirm('Delete this resume?'))return;try{await request(`/resumes/${id}`,{method:'DELETE'});if(current===id)newResume();await loadResumes();setMessage('Resume deleted')}catch(e){setMessage(e.message)}}
- async function exportPdf(){if(!current){setMessage('Save the resume before exporting');return}try{const r=await request(`/resumes/${current}/export`,{method:'POST'});const blob=await r.blob();const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='careerai-resume.pdf';a.click();URL.revokeObjectURL(url)}catch(e){setMessage(e.message)}}
- function logout(){localStorage.removeItem('token');setToken('');setResumes([]);setCurrent(null)}
- const updateList=(key,index,field,value)=>setContent(c=>({...c,[key]:c[key].map((x,i)=>i===index?{...x,[field]:value}:x)}));
- const addItem=(key,obj)=>setContent(c=>({...c,[key]:[...(c[key]||[]),obj]}));
- const removeItem=(key,index)=>setContent(c=>({...c,[key]:c[key].filter((_,i)=>i!==index)}));
- if(!token)return <main><header><div className="brand">✦ CareerAI</div><span>AI Resume & Job Intelligence</span></header><section className="auth card"><div className="eyebrow">CAREER GROWTH, POWERED BY AI</div><h1>Build a resume that<br/><em>gets noticed.</em></h1><p>Resume building, ATS insights and relevant job discovery — in one place.</p><form onSubmit={submit}>{mode==='register'&&<input placeholder="Full name" value={name} onChange={e=>setName(e.target.value)} required/>}<input type="email" placeholder="Email address" value={email} onChange={e=>setEmail(e.target.value)} required/><input type="password" minLength="8" placeholder="Password (8+ characters)" value={password} onChange={e=>setPassword(e.target.value)} required/><button className="primary">{mode==='register'?'Create free account':'Sign in'}</button></form><p className="switch">{mode==='register'?'Already have an account?':'New to CareerAI?'} <a onClick={()=>setMode(mode==='register'?'login':'register')}>{mode==='register'?'Sign in':'Create account'}</a></p>{message&&<small>{message}</small>}</section><footer>CareerAI · Built for India</footer></main>;
- return <main><header><div className="brand">✦ CareerAI</div><span>Resume Builder · Phase 2</span><button className="ghost" onClick={logout}>Sign out</button></header>
- <section className="dashboard"><div className="welcome"><div><div className="eyebrow">YOUR CAREER WORKSPACE</div><h1>Resume Builder</h1><p>Create a resume from scratch or upload an existing PDF/DOCX to edit.</p></div><button className="primary" onClick={newResume}>+ New resume</button></div>
- <div className="builder-grid"><aside className="card sidebar"><h2>My resumes</h2><label className="upload-box">Upload PDF or DOCX<input type="file" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" onChange={e=>setFile(e.target.files?.[0]||null)}/></label>{file&&<><small>{file.name}</small><button className="primary" disabled={busy} onClick={upload}>Parse and import</button></>}{resumes.length===0&&<p className="muted">No saved resumes yet.</p>}{resumes.map(r=><div className={`resume-row ${current===r.id?'active':''}`} key={r.id}><button onClick={()=>openResume(r.id)}>{r.title}</button><button className="delete" onClick={()=>remove(r.id)}>×</button></div>)}</aside>
- <section className="card editor"><div className="editor-head"><div><div className="eyebrow">RESUME EDITOR</div><h2>{current?'Edit resume':'Create resume'}</h2></div><button className="ghost" onClick={exportPdf} disabled={!current}>Export PDF</button></div>
- <label>Resume title<input value={title} onChange={e=>setTitle(e.target.value)} maxLength="160"/></label>
- <h3>Personal details</h3><div className="form-grid"><label>Full name<input value={content.fullName||''} onChange={e=>setField('fullName',e.target.value)}/></label><label>Email<input value={content.email||''} onChange={e=>setField('email',e.target.value)}/></label><label>Phone<input value={content.phone||''} onChange={e=>setField('phone',e.target.value)}/></label><label>Location<input value={content.location||''} onChange={e=>setField('location',e.target.value)}/></label></div>
- <h3>Professional summary</h3><textarea rows="4" value={content.summary||''} onChange={e=>setField('summary',e.target.value)} placeholder="Write a concise professional summary..."/>
- <h3>Skills</h3><input value={(content.skills||[]).join(', ')} onChange={e=>setField('skills',e.target.value.split(',').map(x=>x.trim()).filter(Boolean))} placeholder="Java, Spring Boot, Microservices, PostgreSQL"/>
- {['experience','education','projects'].map((key)=><section className="repeat-section" key={key}><div className="section-title"><h3>{key[0].toUpperCase()+key.slice(1)}</h3><button className="ghost" onClick={()=>addItem(key,key==='experience'?{role:'',company:'',startDate:'',endDate:'',description:''}:key==='education'?{degree:'',institution:'',year:''}:{name:'',description:''})}>+ Add</button></div>{(content[key]||[]).map((item,i)=><div className="repeat-card" key={i}>{(key==='experience'?['role','company','startDate','endDate','description']:key==='education'?['degree','institution','year']:['name','description']).map(f=><label key={f}>{f.replace(/([A-Z])/g,' $1')}<input value={item[f]||''} onChange={e=>updateList(key,i,f,e.target.value)}/></label>)}<button className="delete-text" onClick={()=>removeItem(key,i)}>Remove</button></div>)}</section>)}
- {content.rawText&&<details><summary>Original extracted text (verify parser output)</summary><pre>{content.rawText}</pre></details>}
- <button className="primary save" disabled={busy||!title.trim()} onClick={save}>{busy?'Saving...':'Save resume'}</button></section></div>
-<AtsAnalyzer />
-{message&&<p className="notice">{message}</p>}</section><footer>CareerAI · Local document parsing · Review parsed details before use</footer></main>
+
+const API = '/api/v1';
+const blank = () => ({ fullName: '', email: '', phone: '', location: '', summary: '', skills: [], experience: [], education: [], projects: [], rawText: '' });
+
+export default function App() {
+  const [mode, setMode] = useState('register');
+  const [token, setToken] = useState(localStorage.getItem('token') || '');
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [message, setMessage] = useState('');
+  const [title, setTitle] = useState('My Resume');
+  const [content, setContent] = useState(blank());
+  const [file, setFile] = useState(null);
+  const [busy, setBusy] = useState(false);
+
+  const headers = () => ({ Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' });
+  const resumeText = useMemo(() => {
+    const fields = [content.fullName, content.email, content.phone, content.location, content.summary,
+      (content.skills || []).join(', '), ...(content.experience || []).flatMap(x => [x.role, x.company, x.startDate, x.endDate, x.description]),
+      ...(content.education || []).flatMap(x => [x.degree, x.institution, x.year]),
+      ...(content.projects || []).flatMap(x => [x.name, x.description])];
+    return [content.rawText, ...fields].filter(Boolean).join('\n').slice(0, 30000);
+  }, [content]);
+
+  async function submit(e) {
+    e.preventDefault();
+    setMessage('Signing in...');
+    try {
+      const response = await fetch(`${API}/auth/${mode}`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(mode === 'register' ? { fullName: name, email, password } : { email, password }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.message || data.error || 'Authentication failed');
+      localStorage.setItem('token', data.token);
+      setToken(data.token);
+      setMessage('Welcome to CareerAI');
+    } catch (error) { setMessage(error.message); }
+  }
+
+  async function upload() {
+    if (!file) return;
+    setBusy(true);
+    try {
+      const form = new FormData();
+      form.append('file', file);
+      const response = await fetch(`${API}/resumes/upload`, {
+        method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: form,
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.message || data.detail || 'Upload failed');
+      setTitle(data.fileName.replace(/\.(pdf|docx)$/i, ''));
+      setContent({ ...blank(), rawText: data.extractedText });
+      setMessage('Document parsed. Extracted text is held only in this browser session.');
+      setFile(null);
+    } catch (error) { setMessage(error.message); }
+    finally { setBusy(false); }
+  }
+
+  async function exportPdf() {
+    if (resumeText.trim().length < 10) { setMessage('Add resume details before exporting.'); return; }
+    setBusy(true);
+    try {
+      const response = await fetch(`${API}/resumes/export`, {
+        method: 'POST', headers: headers(), body: JSON.stringify({ content: { ...content, fullName: content.fullName || title } }),
+      });
+      if (!response.ok) {
+        let detail = 'PDF export failed';
+        try { const body = await response.json(); detail = body.message || detail; } catch {}
+        throw new Error(detail);
+      }
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = url; anchor.download = 'careerai-resume.pdf'; anchor.click();
+      URL.revokeObjectURL(url);
+      setMessage('PDF downloaded. No resume record was created.');
+    } catch (error) { setMessage(error.message); }
+    finally { setBusy(false); }
+  }
+
+  function logout() {
+    localStorage.removeItem('token');
+    setToken('');
+    setContent(blank());
+    setTitle('My Resume');
+    setMessage('Signed out. The in-session resume has been cleared.');
+  }
+  function setField(key, value) { setContent(current => ({ ...current, [key]: value })); }
+  const updateList = (key, index, field, value) => setContent(c => ({ ...c, [key]: c[key].map((item, i) => i === index ? { ...item, [field]: value } : item) }));
+  const addItem = (key, item) => setContent(c => ({ ...c, [key]: [...(c[key] || []), item] }));
+  const removeItem = (key, index) => setContent(c => ({ ...c, [key]: c[key].filter((_, i) => i !== index) }));
+
+  if (!token) return (
+    <main>
+      <header><div className="brand">✦ CareerAI</div><span>AI Resume & Job Intelligence</span></header>
+      <section className="auth card">
+        <div className="eyebrow">CAREER GROWTH, POWERED BY AI</div><h1>Build a resume that<br/><em>gets noticed.</em></h1>
+        <p>Resume building and ATS insights in one privacy-first workspace.</p>
+        <form onSubmit={submit}>
+          {mode === 'register' && <input placeholder="Full name" value={name} onChange={e => setName(e.target.value)} required />}
+          <input type="email" placeholder="Email address" value={email} onChange={e => setEmail(e.target.value)} required />
+          <input type="password" minLength="8" placeholder="Password (8+ characters)" value={password} onChange={e => setPassword(e.target.value)} required />
+          <button className="primary">{mode === 'register' ? 'Create free account' : 'Sign in'}</button>
+        </form>
+        <p className="switch">{mode === 'register' ? 'Already have an account?' : 'New to CareerAI?'} <a onClick={() => setMode(mode === 'register' ? 'login' : 'register')}>{mode === 'register' ? 'Sign in' : 'Create account'}</a></p>
+        {message && <small>{message}</small>}
+      </section><footer>CareerAI · Built for India</footer>
+    </main>
+  );
+
+  return (
+    <main>
+      <header><div className="brand">✦ CareerAI</div><span>Resume Builder · Session-only mode</span><button className="ghost" onClick={logout}>Sign out</button></header>
+      <section className="dashboard">
+        <div className="welcome">
+          <div><div className="eyebrow">YOUR CAREER WORKSPACE</div><h1>Resume Builder</h1><p>Create a resume or upload an existing PDF/DOCX. Your content is not saved to an account.</p></div>
+          <button className="primary" onClick={() => { setTitle('My Resume'); setContent(blank()); }}>+ New resume</button>
+        </div>
+        <div className="builder-grid">
+          <aside className="card sidebar">
+            <h2>Import resume</h2>
+            <label className="upload-box">Upload PDF or DOCX<input type="file" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" onChange={e => setFile(e.target.files?.[0] || null)} /></label>
+            {file && <><small>{file.name}</small><button className="primary" disabled={busy} onClick={upload}>Parse and import</button></>}
+            <p className="muted">No saved-resume list. Your current document exists only in this browser session.</p>
+          </aside>
+          <section className="card editor">
+            <div className="editor-head"><div><div className="eyebrow">RESUME EDITOR</div><h2>Edit resume</h2></div><button className="ghost" onClick={exportPdf} disabled={busy}>Export PDF</button></div>
+            <label>Resume title<input value={title} onChange={e => setTitle(e.target.value)} maxLength="160" /></label>
+            <h3>Personal details</h3>
+            <div className="form-grid">
+              <label>Full name<input value={content.fullName || ''} onChange={e => setField('fullName', e.target.value)} /></label>
+              <label>Email<input value={content.email || ''} onChange={e => setField('email', e.target.value)} /></label>
+              <label>Phone<input value={content.phone || ''} onChange={e => setField('phone', e.target.value)} /></label>
+              <label>Location<input value={content.location || ''} onChange={e => setField('location', e.target.value)} /></label>
+            </div>
+            <h3>Professional summary</h3><textarea rows="4" value={content.summary || ''} onChange={e => setField('summary', e.target.value)} placeholder="Write a concise professional summary..." />
+            <h3>Skills</h3><input value={(content.skills || []).join(', ')} onChange={e => setField('skills', e.target.value.split(',').map(x => x.trim()).filter(Boolean))} placeholder="Java, Spring Boot, Microservices, PostgreSQL" />
+            {['experience', 'education', 'projects'].map(key => (
+              <section className="repeat-section" key={key}>
+                <div className="section-title"><h3>{key[0].toUpperCase() + key.slice(1)}</h3><button className="ghost" onClick={() => addItem(key, key === 'experience' ? { role: '', company: '', startDate: '', endDate: '', description: '' } : key === 'education' ? { degree: '', institution: '', year: '' } : { name: '', description: '' })}>+ Add</button></div>
+                {(content[key] || []).map((item, index) => (
+                  <div className="repeat-card" key={index}>
+                    {(key === 'experience' ? ['role', 'company', 'startDate', 'endDate', 'description'] : key === 'education' ? ['degree', 'institution', 'year'] : ['name', 'description']).map(field => (
+                      <label key={field}>{field.replace(/([A-Z])/g, ' $1')}<input value={item[field] || ''} onChange={e => updateList(key, index, field, e.target.value)} /></label>
+                    ))}
+                    <button className="delete-text" onClick={() => removeItem(key, index)}>Remove</button>
+                  </div>
+                ))}
+              </section>
+            ))}
+            {content.rawText && <details><summary>Original extracted text (review before use)</summary><pre>{content.rawText}</pre></details>}
+            <button className="primary save" disabled={busy || !title.trim()} onClick={exportPdf}>{busy ? 'Processing…' : 'Download resume PDF'}</button>
+          </section>
+        </div>
+        <AtsAnalyzer resumeText={resumeText} />
+        {message && <p className="notice">{message}</p>}
+      </section>
+      <footer>CareerAI · Session-only resume processing · Account data limited to authentication</footer>
+    </main>
+  );
 }
