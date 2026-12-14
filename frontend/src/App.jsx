@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import AtsAnalyzer from './AtsAnalyzer';
+import ResumeTailor from './ResumeTailor';
 
 const API = '/api/v1';
 const blank = () => ({ fullName: '', email: '', phone: '', location: '', summary: '', skills: [], experience: [], education: [], projects: [], rawText: '' });
@@ -159,7 +160,7 @@ export default function App() {
             <p className="muted">One primary PDF/DOCX is stored per account. A successful new upload replaces the previous primary file.</p>
           </aside>
           <section className="card editor">
-            <div className="editor-head"><div><div className="eyebrow">RESUME EDITOR</div><h2>Edit resume</h2></div><button className="ghost" onClick={exportPdf} disabled={busy}>Export PDF</button></div>
+            <div className="editor-head"><div><div className="eyebrow">RESUME EDITOR</div><h2>Edit resume</h2></div></div>
             <label>Resume title<input value={title} onChange={e => setTitle(e.target.value)} maxLength="160" /></label>
             <h3>Personal details</h3>
             <div className="form-grid">
@@ -184,9 +185,10 @@ export default function App() {
               </section>
             ))}
             {content.rawText && <details><summary>Original extracted text · {content.rawText.length.toLocaleString()} characters</summary><pre>{content.rawText}</pre></details>}
-            <button className="primary save" disabled={busy || !title.trim()} onClick={exportPdf}>{busy ? 'Processing…' : 'Download resume PDF'}</button>
+            
           </section>
         </div>
+        <ResumeTailor />
         <AtsAnalyzer resumeText={resumeText} />
         {message && <p className="notice">{message}</p>}
       </section>
