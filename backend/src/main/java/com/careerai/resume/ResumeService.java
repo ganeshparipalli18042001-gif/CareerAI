@@ -70,8 +70,8 @@ public class ResumeService {
             .replace('\r', '\n')
             .replaceAll("(?<=\\p{L})-\\s*\\n\\s*(?=\\p{L})", "")
             .replaceAll("[\\t\\x0B\\f]+", " ")
-            .replaceAll(" *\\n *", "\\n")
-            .replaceAll("\\n{3,}", "\\n\\n")
+            .replaceAll(" *\\n *", "\n")
+            .replaceAll("\\n{3,}", "\n\n")
             .trim();
     }
 }
