@@ -153,11 +153,25 @@ export default function App() {
         </div>
         <div className="builder-grid">
           <aside className="card sidebar">
-            <h2>Import resume</h2>
-            <label className="upload-box">Upload PDF or DOCX<input type="file" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" onChange={e => setFile(e.target.files?.[0] || null)} /></label>
-            {file && <><small>{file.name}</small><button className="primary" disabled={busy} onClick={upload}>Parse and import</button></>}
-            {primaryResume && <div className="primary-resume-status"><strong>Primary resume saved</strong><small>{primaryResume.fileName} · {primaryResume.characters?.toLocaleString()} characters</small><button className="delete-text" disabled={busy} onClick={async () => { if (!window.confirm('Permanently delete your primary resume?')) return; const r = await fetch(API + '/resumes/primary', { method: 'DELETE', headers: { Authorization: 'Bearer ' + token } }); if (r.ok) { setPrimaryResume(null); setContent(blank()); setTitle('My Resume'); setMessage('Primary resume permanently deleted.'); } else setMessage('Could not delete primary resume.'); }}>Delete primary resume</button></div>}
-            <p className="muted">One primary PDF/DOCX is stored per account. A successful new upload replaces the previous primary file.</p>
+            {primaryResume ? <>
+              <h2>Primary resume</h2>
+              <div className="primary-resume-status">
+                <strong>✓ Resume saved to your account</strong>
+                <small>{primaryResume.fileName} · {(primaryResume.characters || primaryResume.extractedText?.length || 0).toLocaleString()} characters</small>
+                <small>Your saved resume will be used automatically for every job description. No re-upload is needed.</small>
+              </div>
+              <details className="replace-resume">
+                <summary>Replace primary resume</summary>
+                <label className="upload-box">Choose a new PDF or DOCX<input type="file" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" onChange={e => setFile(e.target.files?.[0] || null)} /></label>
+                {file && <><small>{file.name}</small><button className="primary" disabled={busy} onClick={upload}>Replace saved resume</button></>}
+              </details>
+              <button className="delete-text" disabled={busy} onClick={async () => { if (!window.confirm('Permanently delete your primary resume?')) return; const r = await fetch(API + '/resumes/primary', { method: 'DELETE', headers: { Authorization: 'Bearer ' + token } }); if (r.ok) { setPrimaryResume(null); setContent(blank()); setTitle('My Resume'); setMessage('Primary resume permanently deleted.'); } else setMessage('Could not delete primary resume.'); }}>Delete primary resume</button>
+            </> : <>
+              <h2>Set up your primary resume</h2>
+              <p className="muted">Upload your resume once. CareerAI will save it to your account and reuse it automatically for future job descriptions.</p>
+              <label className="upload-box">Upload PDF or DOCX<input type="file" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" onChange={e => setFile(e.target.files?.[0] || null)} /></label>
+              {file && <><small>{file.name}</small><button className="primary" disabled={busy} onClick={upload}>Save primary resume</button></>}
+            </>}
           </aside>
           <section className="card editor">
             <div className="editor-head"><div><div className="eyebrow">RESUME EDITOR</div><h2>Edit resume</h2></div></div>
