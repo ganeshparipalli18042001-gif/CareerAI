@@ -6,6 +6,6 @@ import jakarta.validation.constraints.NotNull;
 public final class ResumeDtos {
     private ResumeDtos() {}
 
-    public record UploadResponse(String fileName, String extractedText) {}
+    public record UploadResponse(String fileName, String extractedText, int characters, String contentType) {}
     public record ExportRequest(@NotNull JsonNode content) {}
 }

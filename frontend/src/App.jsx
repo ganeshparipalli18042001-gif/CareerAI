@@ -58,10 +58,13 @@ export default function App() {
       if (!response.ok) {
         throw new Error(data.message || data.detail || data.error || `Resume parsing failed (HTTP ${response.status})`);
       }
-      if (!data.extractedText) throw new Error('The file was uploaded, but no readable text was extracted.');
+      const extractedText = typeof data.extractedText === 'string' ? data.extractedText.trim() : '';
+      if (extractedText.length < 30) {
+        throw new Error('CareerAI could not extract enough readable text. Please try another PDF or DOCX.');
+      }
       setTitle((data.fileName || file.name).replace(/\.(pdf|docx)$/i, ''));
-      setContent({ ...blank(), rawText: data.extractedText });
-      setMessage('Resume parsed successfully. Review the extracted text below; it is held only in this browser session.');
+      setContent({ ...blank(), rawText: extractedText });
+      setMessage(`Resume text extracted: ${data.characters || extractedText.length} characters. Review the extracted text below; it is held only in this browser session.`);
       setFile(null);
     } catch (error) {
       setMessage(error.message || 'Resume upload failed. Please try again.');
@@ -162,7 +165,7 @@ export default function App() {
                 ))}
               </section>
             ))}
-            {content.rawText && <details><summary>Original extracted text (review before use)</summary><pre>{content.rawText}</pre></details>}
+            {content.rawText && <details><summary>Original extracted text · {content.rawText.length.toLocaleString()} characters</summary><pre>{content.rawText}</pre></details>}
             <button className="primary save" disabled={busy || !title.trim()} onClick={exportPdf}>{busy ? 'Processing…' : 'Download resume PDF'}</button>
           </section>
         </div>
