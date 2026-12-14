@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import AtsAnalyzer from './AtsAnalyzer';
 
 const API = '/api/v1';
@@ -15,8 +15,23 @@ export default function App() {
   const [content, setContent] = useState(blank());
   const [file, setFile] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [primaryResume, setPrimaryResume] = useState(null);
 
   const headers = () => ({ Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' });
+
+  async function loadPrimary() {
+    if (!token) return;
+    try {
+      const response = await fetch(API + '/resumes/primary', { headers: { Authorization: 'Bearer ' + token } });
+      if (response.status === 404) { setPrimaryResume(null); return; }
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.message || 'Could not load primary resume');
+      setPrimaryResume(data);
+      setTitle(data.title || 'My Resume');
+      setContent({ ...blank(), rawText: data.extractedText || '' });
+    } catch (error) { setMessage(error.message || 'Could not load primary resume.'); }
+  }
+  useEffect(() => { if (token) loadPrimary(); }, [token]);
   const resumeText = useMemo(() => {
     const fields = [content.fullName, content.email, content.phone, content.location, content.summary,
       (content.skills || []).join(', '), ...(content.experience || []).flatMap(x => [x.role, x.company, x.startDate, x.endDate, x.description]),
@@ -37,7 +52,7 @@ export default function App() {
       if (!response.ok) throw new Error(data.message || data.error || 'Authentication failed');
       localStorage.setItem('token', data.token);
       setToken(data.token);
-      setMessage('Welcome to CareerAI');
+      setMessage('Welcome to CareerAI. Loading your primary resume…');
     } catch (error) { setMessage(error.message); }
   }
 
@@ -62,9 +77,10 @@ export default function App() {
       if (extractedText.length < 30) {
         throw new Error('CareerAI could not extract enough readable text. Please try another PDF or DOCX.');
       }
-      setTitle((data.fileName || file.name).replace(/\.(pdf|docx)$/i, ''));
+      setTitle(data.title || (data.fileName || file.name).replace(/\.(pdf|docx)$/i, ''));
       setContent({ ...blank(), rawText: extractedText });
-      setMessage(`Resume text extracted: ${data.characters || extractedText.length} characters. Review the extracted text below; it is held only in this browser session.`);
+      setPrimaryResume(data);
+      setMessage(`Primary resume saved to your account (${data.characters || extractedText.length} extracted characters). A new upload replaces it.`);
       setFile(null);
     } catch (error) {
       setMessage(error.message || 'Resume upload failed. Please try again.');
@@ -90,7 +106,8 @@ export default function App() {
       const anchor = document.createElement('a');
       anchor.href = url; anchor.download = 'careerai-resume.pdf'; anchor.click();
       URL.revokeObjectURL(url);
-      setMessage('PDF downloaded. No resume record was created.');
+      await loadPrimary();
+      setMessage('PDF exported. Temporary edits were cleared; your primary resume remains unchanged.');
     } catch (error) { setMessage(error.message); }
     finally { setBusy(false); }
   }
@@ -99,8 +116,9 @@ export default function App() {
     localStorage.removeItem('token');
     setToken('');
     setContent(blank());
+    setPrimaryResume(null);
     setTitle('My Resume');
-    setMessage('Signed out. The in-session resume has been cleared.');
+    setMessage('Signed out. Your saved primary resume remains in your account.');
   }
   function setField(key, value) { setContent(current => ({ ...current, [key]: value })); }
   const updateList = (key, index, field, value) => setContent(c => ({ ...c, [key]: c[key].map((item, i) => i === index ? { ...item, [field]: value } : item) }));
@@ -127,18 +145,18 @@ export default function App() {
 
   return (
     <main>
-      <header><div className="brand">✦ CareerAI</div><span>Resume Builder · Session-only mode</span><button className="ghost" onClick={logout}>Sign out</button></header>
+      <header><div className="brand">✦ CareerAI</div><span>Resume Builder · Primary resume saved to your account</span><button className="ghost" onClick={logout}>Sign out</button></header>
       <section className="dashboard">
         <div className="welcome">
-          <div><div className="eyebrow">YOUR CAREER WORKSPACE</div><h1>Resume Builder</h1><p>Create a resume or upload an existing PDF/DOCX. Your content is not saved to an account.</p></div>
-          <button className="primary" onClick={() => { setTitle('My Resume'); setContent(blank()); }}>+ New resume</button>
+          <div><div className="eyebrow">YOUR CAREER WORKSPACE</div><h1>Resume Builder</h1><p>Your account keeps one primary resume. Tailored edits are temporary; exporting clears the working copy without changing your original.</p></div>
         </div>
         <div className="builder-grid">
           <aside className="card sidebar">
             <h2>Import resume</h2>
             <label className="upload-box">Upload PDF or DOCX<input type="file" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" onChange={e => setFile(e.target.files?.[0] || null)} /></label>
             {file && <><small>{file.name}</small><button className="primary" disabled={busy} onClick={upload}>Parse and import</button></>}
-            <p className="muted">No saved-resume list. Your current document exists only in this browser session.</p>
+            {primaryResume && <div className="primary-resume-status"><strong>Primary resume saved</strong><small>{primaryResume.fileName} · {primaryResume.characters?.toLocaleString()} characters</small><button className="delete-text" disabled={busy} onClick={async () => { if (!window.confirm('Permanently delete your primary resume?')) return; const r = await fetch(API + '/resumes/primary', { method: 'DELETE', headers: { Authorization: 'Bearer ' + token } }); if (r.ok) { setPrimaryResume(null); setContent(blank()); setTitle('My Resume'); setMessage('Primary resume permanently deleted.'); } else setMessage('Could not delete primary resume.'); }}>Delete primary resume</button></div>}
+            <p className="muted">One primary PDF/DOCX is stored per account. A successful new upload replaces the previous primary file.</p>
           </aside>
           <section className="card editor">
             <div className="editor-head"><div><div className="eyebrow">RESUME EDITOR</div><h2>Edit resume</h2></div><button className="ghost" onClick={exportPdf} disabled={busy}>Export PDF</button></div>
@@ -172,7 +190,7 @@ export default function App() {
         <AtsAnalyzer resumeText={resumeText} />
         {message && <p className="notice">{message}</p>}
       </section>
-      <footer>CareerAI · Session-only resume processing · Account data limited to authentication</footer>
+      <footer>CareerAI · One primary resume per account · Tailored working copies are temporary</footer>
     </main>
   );
 }
