@@ -94,9 +94,11 @@ public class ResumeService {
     }
 
     private static String normalizeExtractedText(String text) {
-        return text.replace("\\r\\n", "\\n").replace('\\r', '\\n')
+        return text.replace("\r\n", "\n").replace('\r', '\n')
             .replaceAll("(?<=\\p{L})-\\s*\\n\\s*(?=\\p{L})", "")
             .replaceAll("[\\t\\x0B\\f]+", " ")
-            .replaceAll(" *\\\\n *", "\\n").replaceAll("\\n{3,}", "\\n\\n").trim();
+            .replaceAll(" *\\n *", "\n")
+            .replaceAll("\\n{3,}", "\n\n")
+            .trim();
     }
 }
