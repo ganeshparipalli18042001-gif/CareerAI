@@ -54,8 +54,8 @@ public class ResumeService {
             }
             if (extracted.length() > MAX_TEXT_LENGTH) extracted = extracted.substring(0, MAX_TEXT_LENGTH);
 
-            String safeName = name.replaceAll("[\\\\r\\\\n\\\\\\\\]", "_");
-            String title = safeName.replaceFirst("(?i)\\\\.(pdf|docx)$", "");
+            String safeName = name.replaceAll("[\\r\\n\\\\]", "_");
+            String title = safeName.replaceFirst("(?i)\\.(pdf|docx)$", "");
             String contentType = metadata.get("Content-Type");
             if (contentType == null || contentType.isBlank()) contentType = lower.endsWith(".pdf")
                 ? "application/pdf" : "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
@@ -95,8 +95,8 @@ public class ResumeService {
 
     private static String normalizeExtractedText(String text) {
         return text.replace("\\r\\n", "\\n").replace('\\r', '\\n')
-            .replaceAll("(?<=\\\\p{L})-\\\\s*\\\\n\\\\s*(?=\\\\p{L})", "")
-            .replaceAll("[\\\\t\\\\x0B\\\\f]+", " ")
+            .replaceAll("(?<=\\p{L})-\\s*\\n\\s*(?=\\p{L})", "")
+            .replaceAll("[\\t\\x0B\\f]+", " ")
             .replaceAll(" *\\\\n *", "\\n").replaceAll("\\n{3,}", "\\n\\n").trim();
     }
 }
