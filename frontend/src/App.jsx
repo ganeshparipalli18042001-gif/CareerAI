@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import AtsAnalyzer from './AtsAnalyzer';
 import ResumeTailor from './ResumeTailor';
+import JobDiscovery from './JobDiscovery';
 
 const API = '/api/v1';
 const blank = () => ({ fullName: '', email: '', phone: '', location: '', summary: '', skills: [], experience: [], education: [], projects: [], rawText: '' });
@@ -18,6 +19,7 @@ export default function App() {
   const [busy, setBusy] = useState(false);
   const [primaryResume, setPrimaryResume] = useState(null);
   const [resumeStatus, setResumeStatus] = useState(token ? 'loading' : 'unauthenticated');
+  const [selectedJobDescription, setSelectedJobDescription] = useState('');
 
   const headers = () => ({ Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' });
 
@@ -221,7 +223,8 @@ export default function App() {
             
           </section>
         </div>
-        <ResumeTailor />
+        <JobDiscovery onTailor={setSelectedJobDescription} />
+        <ResumeTailor initialJobDescription={selectedJobDescription} />
         <AtsAnalyzer resumeText={resumeText} />
         {message && <p className="notice">{message}</p>}
       </section>
