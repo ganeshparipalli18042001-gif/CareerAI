@@ -142,8 +142,8 @@ public class JobDiscoveryService {
 
     private List<String> buildQueries(List<String> tracks, List<String> skills) {
         LinkedHashSet<String> queries = new LinkedHashSet<>();
-        String primary = skills.stream().filter(s -> Set.of("java", "python", "c#", ".net", "go", "golang", "ruby", "javascript", "typescript", "react", "angular", "node.js").contains(s))
-            .findFirst().orElse(skills.get(0));
+        String primary = List.of("java", "python", "c#", ".net", "node.js", "go", "golang", "ruby", "javascript", "typescript", "react", "angular").stream()
+            .filter(skills::contains).findFirst().orElse(skills.get(0));
         for (String track : tracks) {
             switch (track) {
                 case "BACKEND" -> {
