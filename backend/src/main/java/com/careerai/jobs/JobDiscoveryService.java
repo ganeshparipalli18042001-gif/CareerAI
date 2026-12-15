@@ -59,9 +59,8 @@ public class JobDiscoveryService {
         if (!Set.of("ALL", "BACKEND", "FRONTEND", "FULL_STACK").contains(track))
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Track must be ALL, BACKEND, FRONTEND or FULL_STACK.");
 
-        List<String> detectedTracks = TRACK_SKILLS.entrySet().stream()
-            .filter(e -> e.getValue().stream().anyMatch(s -> skills.contains(s)))
-            .map(Map.Entry::getKey).toList();
+        List<String> detectedTracks = List.of("BACKEND", "FRONTEND", "FULL_STACK").stream()
+            .filter(t -> TRACK_SKILLS.get(t).stream().anyMatch(s -> skills.contains(s))).toList();
         List<String> tracks = track.equals("ALL") ? detectedTracks : List.of(track);
         if (tracks.isEmpty()) tracks = List.of("BACKEND", "FRONTEND", "FULL_STACK");
 
@@ -118,6 +117,14 @@ public class JobDiscoveryService {
             .anyMatch(s -> containsSkill(haystack, s))).findFirst().orElse("");
         int score = Math.min(100, matched.size() * 12 + (matchedTrack.isBlank() ? 0 : 16)
             + (containsAny(title.toLowerCase(Locale.ROOT), "software engineer", "software developer", "sde", "backend", "frontend", "full stack", "fullstack") ? 8 : 0));
+        Double requiredYears = extractRequiredYears(haystack);
+        if (candidateYears != null && requiredYears != null) {
+            if (requiredYears > candidateYears + 1.0) score -= 15;
+            else if (candidateYears >= requiredYears) score += 5;
+        }
+        if (containsAny(title.toLowerCase(Locale.ROOT), "senior", "lead", "principal", "staff")
+            && candidateYears != null && candidateYears < 5.0) score -= 12;
+        score = Math.max(0, Math.min(100, score));
         String id = ad.path("id").asText(ad.path("redirect_url").asText(title + "|" + ad.path("company").path("display_name").asText("")));
         String posted = ad.path("created").asText("");
         if (!posted.isBlank()) {
@@ -170,8 +177,18 @@ public class JobDiscoveryService {
         return Arrays.stream(values).anyMatch(text::contains);
     }
     private static String extractExperience(String text) {
+        Double years = extractExperienceYears(text);
+        return years == null ? "Not clearly stated" : years + " years (resume estimate)";
+    }
+    private static Double extractExperienceYears(String text) {
         Matcher m = YEARS.matcher(text);
-        if (m.find()) return m.group(1) + " years (resume estimate)";
-        return "Not clearly stated";
+        if (!m.find()) return null;
+        try { return Double.parseDouble(m.group(1)); } catch (NumberFormatException ignored) { return null; }
+    }
+    private static Double extractRequiredYears(String text) {
+        Matcher m = REQUIRED_YEARS.matcher(text);
+        if (!m.find()) return null;
+        String value = m.group(1) != null ? m.group(1) : m.group(2);
+        try { return Double.parseDouble(value); } catch (NumberFormatException ignored) { return null; }
     }
 }
