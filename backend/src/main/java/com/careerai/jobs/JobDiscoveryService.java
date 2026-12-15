@@ -34,6 +34,7 @@ public class JobDiscoveryService {
         "c#", ".net", "golang", "go", "ruby", "django", "fastapi", "flask", "terraform", "jenkins", "graphql"
     );
     private static final Pattern YEARS = Pattern.compile("(?i)(\\d+(?:\\.\\d+)?)\\s*\\+?\\s*years?\\s+(?:of\\s+)?(?:experience|exp)");
+    private static final Pattern REQUIRED_YEARS = Pattern.compile("(?i)(\\d+(?:\\.\\d+)?)\\s*(?:-|to)\\s*\\d+(?:\\.\\d+)?\\s*(?:years?|yrs?)|(?i)(\\d+(?:\\.\\d+)?)\\s*\\+?\\s*(?:years?|yrs?)\\s+(?:of\\s+)?(?:experience|exp)");
     private final ResumeService resumes;
     private final RestClient restClient;
     private final String appId;
@@ -81,7 +82,7 @@ public class JobDiscoveryService {
                 JsonNode results = payload.path("results");
                 if (!results.isArray()) continue;
                 for (JsonNode ad : results) {
-                    JobListing listing = mapJob(ad, skills, tracks);
+                    JobListing listing = mapJob(ad, skills, tracks, extractExperienceYears(text));
                     if (listing == null || listing.matchScore() < 18) continue;
                     unique.merge(listing.id(), listing, (a, b) -> a.matchScore() >= b.matchScore() ? a : b);
                 }
@@ -107,7 +108,7 @@ public class JobDiscoveryService {
         return restClient.get().uri(uri).retrieve().body(JsonNode.class);
     }
 
-    private JobListing mapJob(JsonNode ad, List<String> skills, List<String> tracks) {
+    private JobListing mapJob(JsonNode ad, List<String> skills, List<String> tracks, Double candidateYears) {
         String title = ad.path("title").asText("");
         String description = ad.path("description").asText("");
         if (title.isBlank()) return null;
