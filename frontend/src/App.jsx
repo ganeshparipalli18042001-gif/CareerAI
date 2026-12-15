@@ -17,22 +17,32 @@ export default function App() {
   const [file, setFile] = useState(null);
   const [busy, setBusy] = useState(false);
   const [primaryResume, setPrimaryResume] = useState(null);
+  const [resumeStatus, setResumeStatus] = useState(token ? 'loading' : 'unauthenticated');
 
   const headers = () => ({ Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' });
 
-  async function loadPrimary() {
-    if (!token) return;
+  async function loadPrimary(authToken = token) {
+    if (!authToken) { setResumeStatus('unauthenticated'); return; }
+    setResumeStatus('loading');
     try {
-      const response = await fetch(API + '/resumes/primary', { headers: { Authorization: 'Bearer ' + token } });
-      if (response.status === 404) { setPrimaryResume(null); return; }
+      const response = await fetch(API + '/resumes/primary', { headers: { Authorization: 'Bearer ' + authToken } });
+      if (response.status === 404) {
+        setPrimaryResume(null);
+        setResumeStatus('missing');
+        return;
+      }
       const data = await response.json();
-      if (!response.ok) throw new Error(data.message || 'Could not load primary resume');
+      if (!response.ok) throw new Error(data.message || `Could not load primary resume (HTTP ${response.status})`);
       setPrimaryResume(data);
       setTitle(data.title || 'My Resume');
       setContent({ ...blank(), rawText: data.extractedText || '' });
-    } catch (error) { setMessage(error.message || 'Could not load primary resume.'); }
+      setResumeStatus('loaded');
+    } catch (error) {
+      setResumeStatus('error');
+      setMessage(error.message || 'Could not load primary resume. Your saved resume has not been changed.');
+    }
   }
-  useEffect(() => { if (token) loadPrimary(); }, [token]);
+  useEffect(() => { if (token) loadPrimary(token); }, [token]);
   const resumeText = useMemo(() => {
     const fields = [content.fullName, content.email, content.phone, content.location, content.summary,
       (content.skills || []).join(', '), ...(content.experience || []).flatMap(x => [x.role, x.company, x.startDate, x.endDate, x.description]),
@@ -52,6 +62,7 @@ export default function App() {
       const data = await response.json();
       if (!response.ok) throw new Error(data.message || data.error || 'Authentication failed');
       localStorage.setItem('token', data.token);
+      setResumeStatus('loading');
       setToken(data.token);
       setMessage('Welcome to CareerAI. Loading your primary resume…');
     } catch (error) { setMessage(error.message); }
@@ -118,6 +129,7 @@ export default function App() {
     setToken('');
     setContent(blank());
     setPrimaryResume(null);
+    setResumeStatus('unauthenticated');
     setTitle('My Resume');
     setMessage('Signed out. Your saved primary resume remains in your account.');
   }
@@ -153,7 +165,14 @@ export default function App() {
         </div>
         <div className="builder-grid">
           <aside className="card sidebar">
-            {primaryResume ? <>
+            {resumeStatus === 'loading' ? <>
+              <h2>Loading your primary resume…</h2>
+              <p className="muted">Checking your account. Your saved resume will not be replaced.</p>
+            </> : resumeStatus === 'error' ? <>
+              <h2>Could not load your primary resume</h2>
+              <p className="muted">{message || 'Your saved resume may still be available. Please retry.'}</p>
+              <button className="primary" disabled={busy} onClick={() => loadPrimary(token)}>Retry loading resume</button>
+            </> : primaryResume ? <>
               <h2>Primary resume</h2>
               <div className="primary-resume-status">
                 <strong>✓ Resume saved to your account</strong>
@@ -166,12 +185,12 @@ export default function App() {
                 {file && <><small>{file.name}</small><button className="primary" disabled={busy} onClick={upload}>Replace saved resume</button></>}
               </details>
               <button className="delete-text" disabled={busy} onClick={async () => { if (!window.confirm('Permanently delete your primary resume?')) return; const r = await fetch(API + '/resumes/primary', { method: 'DELETE', headers: { Authorization: 'Bearer ' + token } }); if (r.ok) { setPrimaryResume(null); setContent(blank()); setTitle('My Resume'); setMessage('Primary resume permanently deleted.'); } else setMessage('Could not delete primary resume.'); }}>Delete primary resume</button>
-            </> : <>
+            </> : resumeStatus === 'missing' ? <>
               <h2>Set up your primary resume</h2>
               <p className="muted">Upload your resume once. CareerAI will save it to your account and reuse it automatically for future job descriptions.</p>
               <label className="upload-box">Upload PDF or DOCX<input type="file" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" onChange={e => setFile(e.target.files?.[0] || null)} /></label>
               {file && <><small>{file.name}</small><button className="primary" disabled={busy} onClick={upload}>Save primary resume</button></>}
-            </>}
+            </> : <><h2>Resume status unavailable</h2><p className="muted">Sign in again to check your saved resume.</p></>}
           </aside>
           <section className="card editor">
             <div className="editor-head"><div><div className="eyebrow">RESUME EDITOR</div><h2>Edit resume</h2></div></div>
