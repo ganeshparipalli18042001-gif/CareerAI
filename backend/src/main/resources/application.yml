@@ -28,3 +28,8 @@ app:
     expiration-ms: 86400000
   ai-service:
     url: ${AI_SERVICE_URL:http://localhost:8001}
+# Optional live India job listings provider. Keep credentials only in backend environment variables.
+jobs:
+  adzuna:
+    app-id: ${ADZUNA_APP_ID:}
+    app-key: ${ADZUNA_APP_KEY:}
